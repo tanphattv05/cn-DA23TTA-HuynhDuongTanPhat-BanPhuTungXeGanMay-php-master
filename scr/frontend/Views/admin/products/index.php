@@ -28,7 +28,8 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 <td><?php if ($product['image']): ?><img src="<?= product_escape(product_image_url($product['image'])) ?>" alt="<?= product_escape($product['name']) ?>" width="72" height="72" style="object-fit:contain" loading="lazy"><?php else: ?>Chưa có ảnh<?php endif; ?></td>
 <td><?= product_escape($product['name']) ?></td><td><?= product_escape($product['category_name'] ?? 'Chưa có danh mục') ?></td>
 <td><?= product_escape($product['brand']) ?></td><td><?= number_format((float) $product['price'], 2, ',', '.') ?> ₫</td>
-<td><?= (int) $product['stock'] ?></td><td><a class="btn btn-sm btn-outline-primary" href="product-form.php?id=<?= (int) $product['id'] ?>">Sửa</a></td>
+<?php [$stockLabel, $stockClass] = \MotoParts\App\Models\Product::stockBadge($product['stock']); ?>
+<td><?= (int) $product['stock'] ?> <span class="badge <?= product_escape($stockClass) ?>"><?= product_escape($stockLabel) ?></span></td><td><a class="btn btn-sm btn-outline-primary" href="product-form.php?id=<?= (int) $product['id'] ?>">Sửa</a></td>
 </tr>
 <?php endforeach; ?>
 <?php if (!$rows && !$error): ?><tr><td colspan="7">Không tìm thấy sản phẩm.</td></tr><?php endif; ?>

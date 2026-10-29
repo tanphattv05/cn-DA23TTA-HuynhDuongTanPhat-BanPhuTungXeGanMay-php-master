@@ -8,6 +8,16 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 
 final class Product
 {
+    public const LOW_STOCK_LIMIT = 5;
+
+    public static function stockBadge($stock): array
+    {
+        if ($stock === null || (int) $stock < 0) return ['Chưa xác định', 'bg-secondary'];
+        if ((int) $stock === 0) return ['Hết hàng', 'bg-danger'];
+        if ((int) $stock <= self::LOW_STOCK_LIMIT) return ['Sắp hết', 'bg-warning text-dark'];
+        return ['Còn hàng', 'bg-success'];
+    }
+
     private \mysqli $connection;
 
     public function __construct(\mysqli $connection)

@@ -8,6 +8,35 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
     <div class="alert alert-danger my-3" role="alert"><?= product_escape($error) ?></div>
 <?php else: ?>
 <div class="py-3">
+    <section class="card mb-4" aria-labelledby="revenue-title">
+        <div class="card-header"><h2 class="h5 mb-0" id="revenue-title">Doanh thu theo kỳ</h2></div>
+        <div class="card-body">
+            <p class="text-muted">Nhóm theo ngày đặt hàng của các đơn hiện có trạng thái completed; không phải ngày hoàn thành. Doanh thu lấy từ tổng tiền đã lưu của đơn.</p>
+            <form method="get" action="index.php" class="row g-3 mb-3">
+                <?php foreach (['from'=>'Từ ngày', 'to'=>'Đến ngày'] as $key=>$label): ?>
+                <div class="col-sm-6 col-lg-3"><label class="form-label" for="revenue-<?= $key ?>"><?= $label ?></label><input class="form-control" type="date" id="revenue-<?= $key ?>" name="<?= $key ?>" value="<?= product_escape($reportFilters[$key]) ?>" required></div>
+                <?php endforeach; ?>
+                <div class="col-sm-6 col-lg-3"><label class="form-label" for="revenue-period">Nhóm theo</label><select class="form-select" name="period" id="revenue-period">
+                    <?php foreach (['day'=>'Ngày','month'=>'Tháng','year'=>'Năm'] as $key=>$label): ?><option value="<?= $key ?>" <?= $reportFilters['period'] === $key ? 'selected' : '' ?>><?= $label ?></option><?php endforeach; ?>
+                </select></div>
+                <div class="col-sm-6 col-lg-3 d-flex align-items-end"><button class="btn btn-primary">Xem báo cáo</button></div>
+            </form>
+            <?php if ($reportError): ?><div class="alert alert-danger" role="alert"><?= product_escape($reportError) ?></div>
+            <?php else: ?>
+            <p><strong><?= (int)$report['totals']['order_count'] ?></strong> đơn completed · Tổng doanh thu: <strong><?= number_format((float)$report['totals']['revenue'], 0, ',', '.') ?> đ</strong></p>
+            <?php if (!$report['rows']): ?><p class="mb-0">Không có đơn completed trong khoảng ngày đã chọn.</p>
+            <?php else: ?>
+            <?php $peak = max(array_map('floatval', array_column($report['rows'], 'revenue'))); ?>
+            <div class="table-responsive" style="max-height:420px;overflow-y:auto"><table class="table align-middle">
+                <thead><tr><th>Kỳ (ngày đặt)</th><th>Số đơn completed</th><th>Doanh thu</th><th>Biểu đồ tương đối</th></tr></thead>
+                <tbody><?php foreach ($report['rows'] as $row): ?>
+                    <tr><td><?= product_escape($row['period']) ?></td><td><?= (int)$row['order_count'] ?></td><td class="text-nowrap"><?= number_format((float)$row['revenue'], 0, ',', '.') ?> đ</td>
+                    <td><progress style="width:100%;min-width:100px" max="100" value="<?= $peak > 0 ? (int)round((float)$row['revenue'] / $peak * 100) : 0 ?>" aria-label="<?= product_escape('Doanh thu kỳ '.$row['period']) ?>"></progress></td></tr>
+                <?php endforeach; ?></tbody>
+            </table></div>
+            <?php endif; endif; ?>
+        </div>
+    </section>
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">
@@ -69,13 +98,36 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                             0,
                             ',',
                             '.'
-                        ) ?> ₫
+                        ) ?> đ
                     </h2>
                 </div>
             </div>
         </div>
     </div>
 
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6"><div class="card h-100"><div class="card-body">
+            <p>Sản phẩm hết hàng</p><h2 class="text-danger"><?= (int) $stats['out_of_stock_count'] ?></h2>
+        </div></div></div>
+        <div class="col-sm-6"><div class="card h-100"><div class="card-body">
+            <p>Sản phẩm sắp hết (1–<?= \MotoParts\App\Models\Product::LOW_STOCK_LIMIT ?>)</p><h2 class="text-warning"><?= (int) $stats['low_stock_count'] ?></h2>
+        </div></div></div>
+    </div>
+    <div class="card shadow-sm mb-4">
+        <div class="card-header"><strong>Sản phẩm cần nhập thêm (tối đa 10)</strong></div>
+        <div class="card-body">
+            <?php if (!$restockProducts): ?><p class="mb-0">Không có sản phẩm hết hàng hoặc sắp hết.</p>
+            <?php else: ?>
+            <div class="table-responsive"><table class="table align-middle">
+                <thead><tr><th>Sản phẩm</th><th>Tồn kho</th><th>Thao tác</th></tr></thead>
+                <tbody><?php foreach ($restockProducts as $product): ?>
+                    <tr><td><?= product_escape($product['name']) ?></td><td><?= (int) $product['stock'] ?></td>
+                    <td><a class="btn btn-sm btn-outline-primary" href="product-form.php?id=<?= (int) $product['id'] ?>">Sửa sản phẩm</a></td></tr>
+                <?php endforeach; ?></tbody>
+            </table></div>
+            <?php endif; ?>
+        </div>
+    </div>
     <div class="card shadow-sm">
         <div class="card-header">
             <strong>10 đơn hàng gần nhất</strong>
@@ -130,7 +182,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                                             0,
                                             ',',
                                             '.'
-                                        ) ?> ₫
+                                        ) ?> đ
                                     </td>
 
                                     <td>

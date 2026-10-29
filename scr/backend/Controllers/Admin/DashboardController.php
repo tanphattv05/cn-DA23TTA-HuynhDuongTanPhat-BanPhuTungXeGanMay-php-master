@@ -25,17 +25,44 @@ final class DashboardController
     {
         $stats = [];
         $latestOrders = [];
+        $restockProducts = [];
         $error = '';
+        [$reportFilters, $reportError] = self::revenueFilters($_GET);
+        $report = ['totals'=>['order_count'=>0, 'revenue'=>'0.00'], 'rows'=>[]];
         try {
             $stats = $this->dashboard->statistics();
             $latestOrders = $this->dashboard->latestOrders();
+            $restockProducts = $this->dashboard->restockProducts();
         } catch (\Throwable $e) {
             http_response_code(503);
             $error = 'Không thể tải tổng quan. Vui lòng thử lại sau.';
         }
+        if ($reportError === '' && $error === '') {
+            try { $report = $this->dashboard->revenueReport($reportFilters['from'], $reportFilters['to'], $reportFilters['period']); }
+            catch (\Throwable $e) { $reportError = 'Không thể tải báo cáo doanh thu. Vui lòng thử lại sau.'; }
+        }
         $statusLabels = order_status_labels();
         $statusClasses = order_status_classes();
         $pageTitle = 'Tổng quan';
-        View::admin('admin/dashboard/index', compact('stats', 'latestOrders', 'error', 'statusLabels', 'statusClasses', 'pageTitle'));
+        View::admin('admin/dashboard/index', compact('stats', 'latestOrders', 'restockProducts', 'error', 'statusLabels', 'statusClasses', 'pageTitle', 'reportFilters', 'reportError', 'report'));
+    }
+
+    public static function revenueFilters(array $input): array
+    {
+        $filters = ['from'=>date('Y-m-01'), 'to'=>date('Y-m-d'), 'period'=>'day'];
+        $error = '';
+        foreach ($filters as $key=>$default) {
+            if (!array_key_exists($key, $input)) continue;
+            if (!is_string($input[$key]) || strlen($input[$key]) > 10) { $error = 'Bộ lọc doanh thu không hợp lệ.'; continue; }
+            $filters[$key] = trim($input[$key]);
+        }
+        foreach (['from','to'] as $key) {
+            $value = $filters[$key];
+            if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $value)
+                || !checkdate((int)substr($value,5,2), (int)substr($value,8,2), (int)substr($value,0,4))) $error = 'Vui lòng nhập khoảng ngày hợp lệ.';
+        }
+        if (!in_array($filters['period'], ['day','month','year'], true)) $error = 'Kỳ báo cáo không hợp lệ.';
+        if ($error === '' && $filters['from'] > $filters['to']) $error = 'Từ ngày không được lớn hơn đến ngày.';
+        return [$filters, $error];
     }
 }

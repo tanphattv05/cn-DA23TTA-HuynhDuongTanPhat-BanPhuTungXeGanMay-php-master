@@ -65,4 +65,22 @@ final class Dashboard
         $stmt->execute();
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
+
+    public function bestSelling(string $from, string $to): array
+    {
+        $stmt = $this->connection->prepare(
+            "SELECT od.product_id, p.name, SUM(od.quantity) AS sold, SUM(od.quantity * od.price) AS revenue
+             FROM order_details od INNER JOIN orders o ON o.id = od.order_id
+             LEFT JOIN products p ON p.id = od.product_id
+             WHERE o.status = 'completed' AND o.created_at >= ? AND o.created_at <= ?
+             GROUP BY od.product_id, p.name
+             ORDER BY sold DESC, revenue DESC, od.product_id ASC LIMIT 10"
+        );
+        $start = $from . ' 00:00:00'; $end = $to . ' 23:59:59';
+        $stmt->bind_param('ss', $start, $end);
+        $stmt->execute();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $rows;
+    }
 }

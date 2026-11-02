@@ -38,6 +38,24 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         </div>
     </section>
 
+    <section class="card mb-4" aria-labelledby="best-selling-title">
+        <div class="card-header"><h2 class="h5 mb-0" id="best-selling-title">Top 10 sản phẩm bán chạy</h2></div>
+        <div class="card-body">
+            <p class="text-muted">Trong khoảng ngày đã chọn ở trên, theo ngày đặt của đơn completed. Doanh thu dùng giá lịch sử của chi tiết đơn. Nhóm ngày/tháng/năm chỉ thay đổi bảng doanh thu; Top 10 tổng hợp cả khoảng ngày.</p>
+            <?php if ($reportError): ?><p class="text-muted">Vui lòng kiểm tra bộ lọc hoặc báo cáo doanh thu phía trên.</p>
+            <?php elseif ($bestSellingError): ?><div class="alert alert-danger" role="alert"><?= product_escape($bestSellingError) ?></div>
+            <?php elseif (!$bestSelling): ?><p class="mb-0">Chưa có sản phẩm bán chạy trong khoảng ngày đã chọn.</p>
+            <?php else: ?>
+            <div class="table-responsive"><table class="table align-middle">
+                <thead><tr><th>Hạng</th><th>Tên sản phẩm</th><th>Đã bán</th><th>Doanh thu</th></tr></thead>
+                <tbody><?php foreach ($bestSelling as $rank=>$product): ?>
+                <tr><td><?= $rank + 1 ?></td><td><?= product_escape($product['name'] ?? ('Sản phẩm #'.(int)$product['product_id'])) ?></td>
+                    <td><?= (int)$product['sold'] ?></td><td class="text-nowrap"><?= number_format((float)$product['revenue'], 0, ',', '.') ?> đ</td></tr>
+                <?php endforeach; ?></tbody>
+            </table></div>
+            <?php endif; ?>
+        </div>
+    </section>
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card shadow-sm h-100">

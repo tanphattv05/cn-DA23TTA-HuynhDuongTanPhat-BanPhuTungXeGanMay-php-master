@@ -26,6 +26,7 @@ final class DashboardController
         $stats = [];
         $latestOrders = [];
         $restockProducts = [];
+        $bestSelling = []; $bestSellingError = '';
         $error = '';
         [$reportFilters, $reportError] = self::revenueFilters($_GET);
         $report = ['totals'=>['order_count'=>0, 'revenue'=>'0.00'], 'rows'=>[]];
@@ -42,9 +43,13 @@ final class DashboardController
             catch (\Throwable $e) { $reportError = 'Không thể tải báo cáo doanh thu. Vui lòng thử lại sau.'; }
         }
         $statusLabels = order_status_labels();
+        if ($reportError === '' && $error === '') {
+            try { $bestSelling = $this->dashboard->bestSelling($reportFilters['from'], $reportFilters['to']); }
+            catch (\Throwable $e) { $bestSellingError = 'Không thể tải sản phẩm bán chạy. Vui lòng thử lại sau.'; }
+        }
         $statusClasses = order_status_classes();
         $pageTitle = 'Tổng quan';
-        View::admin('admin/dashboard/index', compact('stats', 'latestOrders', 'restockProducts', 'error', 'statusLabels', 'statusClasses', 'pageTitle', 'reportFilters', 'reportError', 'report'));
+        View::admin('admin/dashboard/index', compact('stats', 'latestOrders', 'restockProducts', 'error', 'statusLabels', 'statusClasses', 'pageTitle', 'reportFilters', 'reportError', 'report', 'bestSelling', 'bestSellingError'));
     }
 
     public static function revenueFilters(array $input): array

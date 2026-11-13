@@ -4,6 +4,7 @@ namespace MotoParts\App\Controllers\Admin;
 use MotoParts\App\Core\View;
 use MotoParts\App\Models\Category;
 use MotoParts\App\Models\Product;
+use MotoParts\App\Models\Vehicle;
 
 if (!defined('MOTOPARTS_MVC_ENTRY')) {
     http_response_code(403);
@@ -60,12 +61,16 @@ final class ProductController
         }
         $data = array_fill_keys(['name', 'category_id', 'price', 'brand', 'stock', 'description', 'image'], '');
         $data['stock'] = '0';
+        $data['compatibility'] = [];
         try {
             if ($id) {
                 $data = $this->products->find($id);
                 if (!$data) { http_response_code(404); exit('Sản phẩm không tồn tại.'); }
             }
             $categories = $this->categories->options();
+            $vehicles = new Vehicle($this->connection);
+            $vehicleOptions = $vehicles->compatibilityOptions();
+            $data['compatibility'] = $id ? $vehicles->compatibility($id) : [];
         } catch (\Throwable $e) {
             http_response_code(503);
             exit('Không thể tải dữ liệu sản phẩm. Vui lòng thử lại sau.');
@@ -79,7 +84,7 @@ final class ProductController
         }
         $pageTitle = $id ? 'Sửa sản phẩm' : 'Thêm sản phẩm';
         $csrfToken = $_SESSION['csrf_token'];
-        View::admin('admin/products/form', compact('id', 'data', 'categories', 'errors', 'pageTitle', 'csrfToken'));
+        View::admin('admin/products/form', compact('id', 'data', 'categories', 'vehicleOptions', 'errors', 'pageTitle', 'csrfToken'));
     }
 
     public function save(): void
@@ -93,6 +98,10 @@ final class ProductController
         $id = filter_var($idInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
         $destination = 'product-form.php' . ($id ? '?id=' . $id : '');
         [$data, $errors] = product_validate($_POST);
+        $data['compatibility'] = [];
+        try {
+            $data['compatibility'] = $this->validateCompatibility($_POST['compatibility'] ?? []);
+        } catch (\RuntimeException $e) { $errors[] = $e->getMessage(); }
         if ($idInput !== '' && !$id) $errors[] = 'Mã sản phẩm không hợp lệ.';
         if (!isset($_POST['csrf_token']) || !is_string($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
             $errors[] = 'Phiên gửi biểu mẫu không hợp lệ hoặc dữ liệu quá lớn. Vui lòng thử lại.';
@@ -117,6 +126,8 @@ final class ProductController
                     } else {
                         $this->products->create($data, $image);
                     }
+                    $productId = $id ?: (int)$this->connection->insert_id;
+                    (new Vehicle($this->connection))->replaceCompatibility($productId, $data['compatibility']);
                     $this->connection->commit();
                     $transaction = false;
                     $_SESSION['product_success'] = $id ? 'Đã cập nhật sản phẩm.' : 'Đã thêm sản phẩm.';
@@ -138,5 +149,23 @@ final class ProductController
         if ($newImage !== null) @unlink(dirname(__DIR__, 3) . '/assets/images/products/' . $newImage);
         $_SESSION['product_form'] = ['id' => $id ?: null, 'data' => $data, 'errors' => $errors];
         product_redirect($destination);
+    }
+
+    private function validateCompatibility($input): array
+    {
+        $validId = static fn($id) => (is_string($id) || is_int($id)) && preg_match('/^[1-9][0-9]*$/D', (string)$id) && (float)$id <= 2147483647;
+        $error = 'Danh sách xe tương thích không hợp lệ.';
+        if (!is_array($input)) throw new \RuntimeException($error);
+        $count = 0;
+        foreach ($input as $brand => $models) {
+            if (!$validId($brand) || !is_array($models)) throw new \RuntimeException($error);
+            foreach ($models as $model => $years) {
+                if (!$validId($model) || !is_array($years)) throw new \RuntimeException($error);
+                foreach ($years as $year) {
+                    if (!$validId($year) || ++$count > 500) throw new \RuntimeException($error);
+                }
+            }
+        }
+        return $input;
     }
 }

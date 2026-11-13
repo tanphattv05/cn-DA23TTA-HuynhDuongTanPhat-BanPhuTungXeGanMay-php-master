@@ -27,6 +27,10 @@ final class StorefrontProduct
     private function conditions(array $filters): array
     {
         $parts = []; $types = ''; $values = [];
+        if (($filters['vehicle_year'] ?? '') !== '') {
+            $parts[] = 'EXISTS (SELECT 1 FROM product_vehicle_compatibility pvc WHERE pvc.product_id=p.id AND pvc.vehicle_year_id=?)';
+            $types .= 'i'; $values[] = (int)$filters['vehicle_year'];
+        }
         if ($filters['q'] !== '') {
             // Explicit ! escape also makes literal backslashes independent of SQL mode.
             $term = '%' . strtr($filters['q'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
@@ -59,6 +63,18 @@ final class StorefrontProduct
     public function categories(): array
     {
         return $this->rows('SELECT id, name FROM categories ORDER BY name ASC, id ASC');
+    }
+
+    public function vehicleChoices(int $brand, int $model, int $year): array
+    {
+        $brands = $this->rows('SELECT id,name FROM vehicle_brands ORDER BY name,id');
+        $models = $years = [];
+        if ($brand && !in_array($brand, array_column($brands, 'id'))) throw new \DomainException('Hãng xe không tồn tại.');
+        if ($brand) $models = $this->rows('SELECT id,name FROM vehicle_models WHERE brand_id=? ORDER BY name,id', 'i', [$brand]);
+        if ($model && !in_array($model, array_column($models, 'id'))) throw new \DomainException('Dòng xe không thuộc hãng đã chọn.');
+        if ($model) $years = $this->rows('SELECT id,year AS name FROM vehicle_years WHERE model_id=? ORDER BY year,id', 'i', [$model]);
+        if ($year && !in_array($year, array_column($years, 'id'))) throw new \DomainException('Đời xe không thuộc dòng đã chọn.');
+        return compact('brands', 'models', 'years', 'brand', 'model', 'year');
     }
 
     public function priceBounds(): array

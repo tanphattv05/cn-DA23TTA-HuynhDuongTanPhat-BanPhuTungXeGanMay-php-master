@@ -50,6 +50,14 @@ final class ProductController
             $model = $this->model();
             $categories = $model->categories();
             $priceBounds = $model->priceBounds();
+            if (!$validationErrors && ($filters['vehicle_brand'] !== '' || $filters['vehicle_model'] !== '' || $filters['vehicle_year'] !== '')) {
+                try {
+                    $model->vehicleChoices((int)$filters['vehicle_brand'], (int)$filters['vehicle_model'], (int)$filters['vehicle_year']);
+                    if ($filters['vehicle_brand'] === '' || $filters['vehicle_model'] === '' || $filters['vehicle_year'] === '') {
+                        $validationErrors['vehicle'] = 'Vui lòng chọn đủ hãng xe, dòng xe và đời xe.';
+                    }
+                } catch (\DomainException $e) { $validationErrors['vehicle'] = $e->getMessage(); }
+            }
             if ($filters['category'] !== '' && !in_array($filters['category'], array_map('strval', array_column($categories, 'id')), true)) {
                 $validationErrors['category'] = 'Danh mục không hợp lệ hoặc không còn tồn tại.';
             }
@@ -74,6 +82,7 @@ final class ProductController
     private function catalogInput(array $query): array
     {
         $defaults = ['q'=>'', 'category'=>'', 'min_price'=>'', 'max_price'=>'', 'stock'=>'all', 'sort'=>'newest'];
+        $defaults += ['vehicle_brand'=>'', 'vehicle_model'=>'', 'vehicle_year'=>''];
         $filters = $defaults; $errors = [];
         foreach ($defaults as $key => $default) {
             if (!isset($query[$key])) continue;
@@ -91,6 +100,9 @@ final class ProductController
         }
         if ($filters['category'] !== '' && (!preg_match('/\A[1-9][0-9]{0,9}\z/', $filters['category']) || (int)$filters['category'] > 2147483647)) {
             $errors['category'] = 'Danh mục không hợp lệ.';
+        }
+        foreach (['vehicle_brand','vehicle_model','vehicle_year'] as $key) {
+            if ($filters[$key] !== '' && (!preg_match('/\A[1-9][0-9]{0,9}\z/', $filters[$key]) || (int)$filters[$key] > 2147483647)) $errors[$key] = 'Mã xe không hợp lệ.';
         }
         foreach (['min_price','max_price'] as $key) {
             if ($filters[$key] !== '' && !preg_match('/\A[0-9]{1,10}\z/', $filters[$key])) {

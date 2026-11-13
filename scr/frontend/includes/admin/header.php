@@ -127,6 +127,7 @@ $assetUrl = $adminUrl . '/assets/adminlte';
                             <p>Khách hàng</p>
                         </a>
                     </li>
+                    <li class="nav-item"><a href="<?= $adminUrl ?>/vehicles.php" class="nav-link <?= in_array($currentPage, ['vehicles.php','save-vehicle.php'], true)?'active':'' ?>"><p>Hãng / Dòng / Đời xe</p></a></li>
                     <li class="nav-header">
                         WEBSITE
                     </li>

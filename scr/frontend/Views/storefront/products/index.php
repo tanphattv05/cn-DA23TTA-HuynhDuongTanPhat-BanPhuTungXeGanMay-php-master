@@ -22,6 +22,25 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         </div>
     </div>
 
+    <section id="vehicle-selector" class="card mb-4" aria-labelledby="vehicle-selector-title" data-endpoint="vehicle-options.php">
+        <div class="card-body">
+            <h2 id="vehicle-selector-title" class="h5">Tìm phụ tùng theo xe</h2>
+            <p class="small text-muted">Chọn đủ hãng, dòng và đời xe rồi nhấn Tìm phụ tùng.</p>
+            <div class="row g-3">
+                <?php foreach (['brand'=>'Hãng xe', 'model'=>'Dòng xe', 'year'=>'Đời xe'] as $key=>$label): ?>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="vehicle-<?= $key ?>"><?= $label ?></label>
+                    <select id="vehicle-<?= $key ?>" class="form-select" disabled><option value="">Chọn <?= mb_strtolower($label, 'UTF-8') ?></option></select>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <button id="vehicle-search" type="button" class="btn btn-danger mt-3" disabled>Tìm phụ tùng</button>
+            <button id="vehicle-clear" type="button" class="btn btn-outline-dark mt-3">Xóa lựa chọn</button>
+            <p id="vehicle-status" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
+            <noscript>Bật JavaScript để chọn hãng, dòng và đời xe.</noscript>
+        </div>
+    </section>
+    <script src="../assets/js/vehicle-selector.js?v=<?= hash_file('sha256', dirname(__DIR__, 4) . '/assets/js/vehicle-selector.js') ?>" defer></script>
     <?php
     $filtersExpanded = !empty($validationErrors);
     ?>
@@ -38,6 +57,9 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         </button>
     <div id="catalog-filter-panel" class="catalog-filter-panel collapse<?= $filtersExpanded ? ' show' : '' ?>" role="region" aria-labelledby="catalog-filter-title">
     <form id="catalog-filters" class="catalog-filters card mb-0" method="get" action="products.php">
+        <?php foreach (['vehicle_brand','vehicle_model','vehicle_year'] as $vehicleKey): ?>
+        <input type="hidden" name="<?= $vehicleKey ?>" value="<?= htmlspecialchars($filters[$vehicleKey], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+        <?php endforeach; ?>
         <input type="hidden" name="q" value="<?= htmlspecialchars($filters['q'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <input type="hidden" name="category" value="<?= htmlspecialchars($filters['category'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <div class="card-body">

@@ -34,6 +34,36 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 <div class="form-text">Không chọn ảnh mới sẽ giữ ảnh hiện tại. Tối đa 20 triệu điểm ảnh.</div>
 <img id="image-preview" class="mt-2 rounded" style="max-width:240px;max-height:200px" alt="Xem trước ảnh sản phẩm" <?php if ($data['image']): ?>src="<?= product_escape(product_image_url($data['image'])) ?>"<?php else: ?>hidden<?php endif; ?>>
 </div>
+<fieldset class="mb-3 border rounded p-3">
+<legend class="float-none w-auto fs-5 px-2">Xe tương thích</legend>
+<p class="text-muted">Mở hãng xe → dòng xe → chọn các đời xe tương thích (tối đa 500). Bỏ chọn tất cả để xóa liên kết.</p>
+<?php
+$vehicleTree = [];
+foreach ($vehicleOptions as $vehicle) {
+    $vehicleTree[$vehicle['brand_id']]['name'] = $vehicle['brand_name'];
+    $vehicleTree[$vehicle['brand_id']]['models'][$vehicle['model_id']]['name'] = $vehicle['model_name'];
+    $vehicleTree[$vehicle['brand_id']]['models'][$vehicle['model_id']]['years'][] = $vehicle;
+}
+?>
+<?php if (!$vehicleTree): ?><p>Chưa có đời xe. Vui lòng tạo hãng, dòng và đời xe trong mục quản lý xe.</p><?php endif; ?>
+<?php foreach ($vehicleTree as $brandId => $vehicleBrand): ?>
+<details class="border rounded p-2 mb-2" <?= !empty($data['compatibility'][$brandId]) ? 'open' : '' ?>>
+<summary class="fw-semibold"><?= product_escape($vehicleBrand['name']) ?></summary>
+<?php foreach ($vehicleBrand['models'] as $modelId => $vehicleModel): ?>
+<details class="ms-2 mt-2" <?= !empty($data['compatibility'][$brandId][$modelId]) ? 'open' : '' ?>>
+<summary><?= product_escape($vehicleModel['name']) ?></summary>
+<div class="d-flex flex-wrap gap-3 p-2">
+<?php foreach ($vehicleModel['years'] as $vehicle): ?>
+<label class="form-check mb-0">
+<input class="form-check-input" type="checkbox" name="compatibility[<?= (int)$brandId ?>][<?= (int)$modelId ?>][]" value="<?= (int)$vehicle['year_id'] ?>" <?= in_array((string)$vehicle['year_id'], $data['compatibility'][$brandId][$modelId] ?? [], true) ? 'checked' : '' ?>>
+<span class="form-check-label"><?= product_escape($vehicleBrand['name'] . ' / ' . $vehicleModel['name'] . ' / ' . $vehicle['year']) ?></span>
+</label>
+<?php endforeach; ?>
+</div></details>
+<?php endforeach; ?>
+</details>
+<?php endforeach; ?>
+</fieldset>
 <button class="btn btn-primary" type="submit">Lưu sản phẩm</button>
 <a class="btn btn-outline-secondary" href="products.php">Quay lại</a>
 </form>

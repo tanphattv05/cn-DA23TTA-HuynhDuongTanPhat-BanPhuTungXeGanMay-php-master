@@ -95,10 +95,16 @@ foreach(['auth/login','auth/register','checkout/index'] as $view) {
     $dom=customer_test_dom($html);
     check($dom->query('//*[@role="alert"]')->length===1 && !str_contains($html,'<script>unsafe'), 'UI escaped form error '.$view);
 }
-foreach(['index.php','pages/products.php','pages/cart.php','pages/login.php','pages/register.php'] as $path) {
+foreach(['index.php','pages/products.php','pages/login.php','pages/register.php'] as $path) {
     [$status,$html]=request($path); $dom=customer_test_dom($html);
     check($status===200 && $dom->query('//nav//a[@aria-current="page"]')->length===1, 'UI single active navigation '.$path);
 }
+// The cart is customer-only (customer-purchase-access): guests go to login.
+check(request('pages/cart.php')[0]===302, 'UI guest cart redirected to login');
+request('ui-fixture.php?view=home/index&member=customer');
+[$status,$html]=request('pages/cart.php'); $dom=customer_test_dom($html);
+check($status===200 && $dom->query('//nav//a[@aria-current="page"]')->length===1, 'UI single active navigation pages/cart.php (customer)');
+request('ui-fixture.php?view=home/index');
 foreach(['customer','admin'] as $role) {
     $dom=customer_test_dom(request('ui-fixture.php?view=home/index&member='.$role)[1]);
     check($dom->query('//nav//a[contains(@href,"admin/index.php")]')->length===($role==='admin'?1:0), 'UI Admin link '.$role);

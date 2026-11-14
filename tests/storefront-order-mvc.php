@@ -89,7 +89,9 @@ request('test-session.php?id=' . $historyEmpty);
 check($status === 200 && str_contains($html, 'Bạn chưa có đơn hàng nào.') && str_contains($html, 'href="products.php"'), 'Empty history retained');
 request('test-session.php?id=1');
 check(request('admin/orders.php')[0] === 200 && request('admin/order-detail.php?id=' . $historyIds[0])[0] === 200, 'Admin routes still available');
-check(request('pages/order-detail.php?id=' . $historyIds[0])[0] === 404, 'Admin storefront still owner-scoped');
+// Storefront history is customer-only (customer-purchase-access): Admin gets 403, never the order.
+[$status, $body] = request('pages/order-detail.php?id=' . $historyIds[0]);
+check($status === 403 && !str_contains($body, 'Đơn hàng #' . $historyIds[0]), 'Admin storefront history denied');
 request('test-session.php?id=' . $historyA);
 $db->query("UPDATE products SET name='Renamed fixture',price=888888.88 WHERE id=" . $historyProduct);
 $html = request('pages/order-detail.php?id=' . $historyIds[0])[1];

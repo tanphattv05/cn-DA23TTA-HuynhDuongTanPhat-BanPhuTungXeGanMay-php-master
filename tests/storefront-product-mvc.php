@@ -13,7 +13,8 @@ $catalogId = $db->insert_id;
 copy($png, $app . '/assets/images/products/' . $imageName);
 if (!is_dir($app . '/assets/js')) mkdir($app . '/assets/js', 0777, true);
 copy($root . '/scr/assets/js/main.js', $app . '/assets/js/main.js');
-file_put_contents($app . '/storefront-session.php', '<?php session_start(); $id=(int)($_GET["id"]??0); if ($id) { $_SESSION["user"]=["id"=>$id,"fullname"=>"Viewer <b>Name</b>","role"=>$id===1?"admin":"customer"]; } else { unset($_SESSION["user"]); } $_SESSION["cart"]=[];');
+file_put_contents($app . '/storefront-session.php', '<?php session_start(); $id=(int)($_GET["id"]??0); if ($id) { $_SESSION["user"]=["id"=>$id,"fullname"=>"Viewer <b>Name</b>","role"=>$id===1?"admin":"customer"]; } else { unset($_SESSION["user"]); } $_SESSION["cart"]=[]; if ($id && $id!==1) $_SESSION["cart_owner"]=$id; else unset($_SESSION["cart_owner"]);');
+// Cart ownership mirrors Authenticate::requireCustomer(true): only a signed-in customer owns a cart.
 $originalCookie = $cookie;
 $cookie = $temp . '/storefront-cookie.txt';
 $verifiedNames = array_column($db->query('SELECT id, fullname FROM users WHERE id IN (1,2)')->fetch_all(MYSQLI_ASSOC), 'fullname', 'id');
@@ -23,7 +24,8 @@ foreach (['anonymous'=>0,'customer'=>2,'admin'=>1] as $actor=>$actorId) {
     foreach (['pages/products.php','pages/product-detail.php?id=' . $catalogId] as $path) {
         [$status, $html] = request($path);
         check($status === 200 && str_contains($html, 'navbar') && str_contains($html, '</html>'), 'Public catalog with layout: ' . $actor . ' ' . $path);
-        check($actorId ? (str_contains($html, htmlspecialchars($verifiedNames[$actorId], ENT_QUOTES, 'UTF-8')) && str_contains($html, 'Đăng xuất')) : str_contains($html, 'Đăng nhập'), 'Navbar login state: ' . $actor . ' ' . $path);
+        // Customers see the "Tài khoản" menu (phase 21); Admin keeps the name greeting.
+        check($actorId ? ((($actor === 'customer') ? str_contains($html, 'id="customer-account-toggle"') : str_contains($html, htmlspecialchars($verifiedNames[$actorId], ENT_QUOTES, 'UTF-8'))) && str_contains($html, 'Đăng xuất')) : str_contains($html, 'Đăng nhập'), 'Navbar login state: ' . $actor . ' ' . $path);
         check(($actor === 'admin') === str_contains($html, '/admin/index.php'), 'Navbar Admin link: ' . $actor . ' ' . $path);
     }
     foreach ($internal as $path) {
@@ -54,6 +56,18 @@ foreach (['','?id=0','?id=-1','?id=abc','?id=1.5','?id=2147483648','?id=21474836
     check($status === 404 && str_contains($html, 'Không tìm thấy sản phẩm') && str_contains($html, 'navbar') && str_contains($html, 'href="products.php"') && !str_contains($html, 'name="product_id"'), 'Friendly strict product 404: ' . $query);
 }
 check($beforeProducts === $db->query('SELECT id,price,stock FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Invalid GET/injection does not mutate products');
+$cartToken = customer_test_dom($detail)->query('//input[@name="csrf_token"]')->item(0)->getAttribute('value');
+// Guests keep the public form but cannot buy: add_cart sends them to login without a cart.
+[$status, , $headers] = request('actions/add_cart.php', ['product_id'=>$catalogId,'quantity'=>2,'csrf_token'=>$cartToken]);
+check($status === 302 && preg_match('~Location: [^\r\n]*/pages/login\.php~i', $headers), 'Guest add_cart redirected to login');
+check(customer_test_dom(request('pages/products.php')[1])->query('//nav//span[contains(@class,"badge")]')->length === 0, 'Guest add_cart leaves no cart badge');
+check(request('pages/cart.php')[0] === 302, 'Guest cart page redirected to login');
+check($beforeProducts === $db->query('SELECT id,price,stock FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Guest add_cart does not change products');
+request('storefront-session.php?id=1');
+$adminToken = customer_test_dom(request('pages/product-detail.php?id=' . $catalogId)[1])->query('//input[@name="csrf_token"]');
+check(request('actions/add_cart.php', ['product_id'=>$catalogId,'quantity'=>2,'csrf_token'=>$adminToken->length ? $adminToken->item(0)->getAttribute('value') : ''])[0] === 403, 'Admin add_cart denied');
+request('storefront-session.php?id=2');
+$detail = request('pages/product-detail.php?id=' . $catalogId)[1];
 $cartToken = customer_test_dom($detail)->query('//input[@name="csrf_token"]')->item(0)->getAttribute('value');
 [$status, , $headers] = request('actions/add_cart.php', ['product_id'=>$catalogId,'quantity'=>2,'csrf_token'=>$cartToken]);
 check($status === 303 && str_contains($headers, '../pages/cart.php'), 'Existing add_cart redirects to cart');

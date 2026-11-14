@@ -38,14 +38,17 @@ Chạy `docs/migrations/phase-23-vehicle-compatibility.sql` một lần trên da
 
 ## Phạm vi tiếp theo
 
-- 23.2: Admin quản lý hãng xe, dòng xe và đời xe.
-- 23.3: Gán/bỏ gán đời xe tương thích trong biểu mẫu sản phẩm.
-- 23.4: Bộ chọn hãng xe → dòng xe → đời xe ở trang khách hàng.
-- 23.5: Trả về sản phẩm tương thích và giữ nguyên các bộ lọc catalog hiện tại.
-- 23.6: Kiểm thử truy vấn, phân quyền, CSRF, dữ liệu và giao diện.
+- 23.2: Admin quản lý hãng xe, dòng xe và đời xe — [MVC-PHASE-23.2](MVC-PHASE-23.2.md).
+- 23.3: Gán/bỏ gán đời xe tương thích trong biểu mẫu sản phẩm — [MVC-PHASE-23.3](MVC-PHASE-23.3.md).
+- 23.4: Bộ chọn hãng xe → dòng xe → đời xe ở trang khách hàng — [MVC-PHASE-23.4](MVC-PHASE-23.4.md).
+- 23.5: Lọc sản phẩm theo xe, giữ các bộ lọc catalog, xe tương thích ở trang chi tiết — [MVC-PHASE-23.5](MVC-PHASE-23.5.md).
+- 23.6: Dữ liệu demo đầy đủ trong database demo riêng và kịch bản demo bảo vệ (kiểm thử
+  truy vấn, phân quyền, CSRF đã nằm trong từng giai đoạn 23.2–23.5).
 
 ## Trạng thái xác minh
 
 - Đã đối chiếu tên bảng/cột `products` với schema snapshot trong repository.
 - Chưa chạy migration trên database thật.
 - Chưa xác minh MySQL/MariaDB đang chạy hoặc phiên bản hỗ trợ tại máy người dùng.
+- Cập nhật 13/11/2026: database `phutung_xemay` đã có đủ 12 bảng (MariaDB 10.4.32); bốn bảng xe
+  đã được đưa vào [database-schema.sql](database-schema.sql) đúng theo `SHOW CREATE TABLE`.

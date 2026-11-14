@@ -14,19 +14,30 @@ foreach ([['Cart <script>X</script>', '123.45', 5], ['Other cart item','10.00',9
 }
 [$cartA,$cartB,$cartZero] = $cartIds;
 copy($png, $app . '/assets/images/products/cart-test.png');
-file_put_contents($app . '/cart-state.php', '<?php session_start(); if (isset($_GET["reset"])) { $_SESSION=["cart"=>[], "csrf_token"=>"admin-marker"]; } if (isset($_GET["role"])) { $_SESSION["user"]=["id"=>1,"fullname"=>"Test admin","role"=>"admin"]; } echo json_encode(["cart"=>$_SESSION["cart"]??[], "has_cart"=>isset($_SESSION["cart"]), "user"=>isset($_SESSION["user"]), "admin_token"=>$_SESSION["csrf_token"]??null, "cart_token"=>$_SESSION["cart_csrf_token"]??null, "old"=>isset($_SESSION["checkout_old"])]);');
+file_put_contents($app . '/cart-state.php', '<?php session_start(); if (isset($_GET["reset"])) { $_SESSION=["cart"=>[], "csrf_token"=>"admin-marker"]; if (isset($_GET["customer"])) { $_SESSION["user"]=["id"=>2]; $_SESSION["cart_owner"]=2; } if (isset($_GET["guestcart"])) { $_SESSION["cart"]=[(int)$_GET["guestcart"]=>2]; } } if (isset($_GET["role"])) { $_SESSION["user"]=["id"=>1,"fullname"=>"Test admin","role"=>"admin"]; } echo json_encode(["cart"=>$_SESSION["cart"]??[], "has_cart"=>isset($_SESSION["cart"]), "user"=>isset($_SESSION["user"]), "admin_token"=>$_SESSION["csrf_token"]??null, "cart_token"=>$_SESSION["cart_csrf_token"]??null, "old"=>isset($_SESSION["checkout_old"])]);');
 function cart_state(): array { return json_decode(request('cart-state.php')[1], true); }
 function cart_token(int $id): string {
     return customer_test_dom(request('pages/product-detail.php?id=' . $id)[1])->query('//input[@name="csrf_token"]')->item(0)->getAttribute('value');
 }
 $cartOriginalCookie = $cookie;
 $cookie = $temp . '/cart-tests-cookie.txt';
+// Guests may browse but every cart page/action requires a signed-in customer.
 request('cart-state.php?reset=1');
+$guestToken = cart_token($cartA);
+foreach (['add_cart.php'=>['product_id'=>$cartA,'quantity'=>2], 'update_cart.php'=>['quantities['.$cartA.']'=>1], 'remove_cart.php'=>['id'=>$cartA]] as $endpoint=>$payload) {
+    [$status, , $headers] = request('actions/'.$endpoint, $payload + ['csrf_token'=>$guestToken]);
+    check($status === 302 && preg_match('~Location: [^\r\n]*/pages/login\.php~i', $headers) && cart_state()['cart'] === [], 'Guest cart action redirected to login: '.$endpoint);
+}
+foreach (['pages/cart.php','pages/checkout.php'] as $path) {
+    [$status, , $headers] = request($path);
+    check($status === 302 && preg_match('~Location: [^\r\n]*/pages/login\.php~i', $headers), 'Guest redirected to login: '.$path);
+}
+request('cart-state.php?reset=1&customer=1');
 $cartToken = cart_token($cartA);
 check(strlen($cartToken) === 64 && cart_state()['admin_token'] === 'admin-marker', 'Random cart token leaves Admin token unchanged');
 $add = ['product_id'=>$cartA,'quantity'=>2,'csrf_token'=>$cartToken];
 [$status, , $headers] = request('actions/add_cart.php', $add + ['price'=>'0','stock'=>'9999','return_to'=>'https://example.com']);
-check($status === 303 && str_contains($headers,'Location: ../pages/cart.php') && cart_state()['cart'] == [$cartA=>2], 'Guest add uses fixed PRG and ignores forged price/stock/redirect');
+check($status === 303 && str_contains($headers,'Location: ../pages/cart.php') && cart_state()['cart'] == [$cartA=>2], 'Customer add uses fixed PRG and ignores forged price/stock/redirect');
 $html = request('pages/cart.php')[1];
 check(str_contains($html,'Đã thêm sản phẩm vào giỏ hàng.') && !str_contains(request('pages/cart.php')[1],'Đã thêm sản phẩm vào giỏ hàng.'), 'Success flash shown exactly once');
 check(cart_state()['cart'] == [$cartA=>2], 'Refreshing GET does not repeat add');
@@ -112,26 +123,42 @@ $hash = password_hash('Cart-test-secret', PASSWORD_DEFAULT);
 $stmt=$db->prepare('UPDATE users SET password=? WHERE id=2');
 $stmt->bind_param('s',$hash); $stmt->execute();
 $email=$db->query('SELECT email FROM users WHERE id=2')->fetch_row()[0];
-$authHtml=request('pages/login.php')[1];
-$authToken=customer_test_dom($authHtml)->query('//input[@name="csrf_token"]')->item(0)->getAttribute('value');
-request('actions/login.php',['email'=>$email,'password'=>'Cart-test-secret','csrf_token'=>$authToken]);
-check(cart_state()['user'] && cart_state()['cart']===$before, 'Actual login preserves guest cart');
-request('actions/add_cart.php',array_replace($add,['quantity'=>1]));
-check(cart_state()['cart']==[$cartA=>3], 'Logged-in customer can add');
+$cartLogin=static function() use ($email): void {
+    $authHtml=request('pages/login.php')[1];
+    $authToken=customer_test_dom($authHtml)->query('//input[@name="csrf_token"]')->item(0)->getAttribute('value');
+    request('actions/login.php',['email'=>$email,'password'=>'Cart-test-secret','csrf_token'=>$authToken]);
+};
+// A leftover anonymous cart (e.g. from before login was required) must not leak into the account.
+request('cart-state.php?reset=1&guestcart='.$cartA);
+check(!cart_state()['user'] && cart_state()['cart']==[$cartA=>2], 'Fixture anonymous session holds leftover cart');
+$cartLogin();
+$state=cart_state();
+check($state['user'] && $state['cart']===[] && $state['cart_token']===null, 'Actual login starts a fresh customer cart and token');
+$cartToken=cart_token($cartA);
+$add=['product_id'=>$cartA,'quantity'=>1,'csrf_token'=>$cartToken];
+request('actions/add_cart.php',$add);
+check(cart_state()['cart']==[$cartA=>1], 'Logged-in customer can add');
+request('actions/add_cart.php',array_replace($add,['quantity'=>2]));
+check(cart_state()['cart']==[$cartA=>3], 'Logged-in customer cart accumulates');
 request('cart-state.php?role=admin');
-check(request('pages/cart.php')[0]===200, 'Admin can view storefront cart');
+check(request('pages/cart.php')[0]===403 && cart_state()['cart']===[], 'Admin cannot use storefront cart; purchase state cleared');
 $internal=['backend/Models/CartProduct.php','backend/Services/CartService.php','backend/Core/CartCsrf.php','backend/Controllers/Storefront/CartController.php','frontend/Views/storefront/cart/index.php'];
 foreach ($internal as $path) check(request($path)[0]===403,'Internal cart file denied: '.$path);
-$authHtml=request('pages/cart.php')[1];
+$authHtml=request('pages/products.php')[1];
 $authToken=customer_test_dom($authHtml)->query('//form[contains(@action,"logout.php")]/input[@name="auth_csrf_token"]')->item(0)->getAttribute('value');
 request('actions/logout.php',['auth_csrf_token'=>$authToken]);
 $state=cart_state();
-check(!$state['user'] && $state['cart']==[$cartA=>3] && $state['admin_token']===null && $state['cart_token']===null && !$state['old'], 'Logout retains only cart and removes auth/tokens');
+check(!$state['user'] && !$state['has_cart'] && $state['admin_token']===null && $state['cart_token']===null && !$state['old'], 'Logout clears auth, cart and tokens');
 check(request('admin/index.php')[0]===302, 'Logged-out cart owner cannot access Admin');
 $newToken=cart_token($cartA);
 check($newToken!==$cartToken, 'Logout renews cart CSRF token');
-request('actions/remove_cart.php',['id'=>$cartA,'csrf_token'=>$cartToken]);
-check(cart_state()['cart']==[$cartA=>3], 'Old pre-logout token rejected');
+check(request('actions/remove_cart.php',['id'=>$cartA,'csrf_token'=>$cartToken])[0]===302 && cart_state()['cart']===[], 'Logged-out guest cannot use pre-logout cart token');
+$cartLogin();
+request('actions/add_cart.php',array_replace($add,['quantity'=>3]));
+check(cart_state()['cart']===[], 'Old pre-logout token rejected after next login');
+$cartToken=cart_token($cartA);
+request('actions/add_cart.php',['product_id'=>$cartA,'quantity'=>3,'csrf_token'=>$cartToken]);
+check(cart_state()['cart']==[$cartA=>3], 'Customer rebuilds cart with fresh token');
 $checkout=request('pages/checkout.php')[1];
 check(str_contains($checkout,'Số lượng: 3') && str_contains($checkout,'750'), 'Legacy checkout reads unchanged cart and DB prices');
 $orderCount=(int)$db->query('SELECT COUNT(*) FROM orders')->fetch_row()[0];

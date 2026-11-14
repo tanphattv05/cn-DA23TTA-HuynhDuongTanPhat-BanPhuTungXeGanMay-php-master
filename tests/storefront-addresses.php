@@ -82,7 +82,7 @@ try {
     $db->query("INSERT INTO products(id,category_id,name,price,stock) VALUES(1,1,'Address checkout',12.34,20)");
     $db->query("UPDATE users SET phone='0900000000' WHERE id=2");
     $db->query("INSERT INTO users(id,fullname,email,password,phone,role) VALUES(3,'Other','other@test.invalid','unused','0900000003','customer')");
-    file_put_contents($app.'/address-fixture.php', '<?php session_start(); $_SESSION=["cart"=>[1=>1]]; if((int)$_GET["id"]) $_SESSION["user"]=["id"=>(int)$_GET["id"]];');
+    file_put_contents($app.'/address-fixture.php', '<?php session_start(); $_SESSION=["cart"=>[1=>1]]; if((int)$_GET["id"]) {$_SESSION["user"]=["id"=>(int)$_GET["id"]]; $_SESSION["cart_owner"]=(int)$_GET["id"];}');
     $seed=static fn($id)=>request('address-fixture.php?id='.$id);
     $token=static function($html,$field='csrf_token'){preg_match('/name="'.$field.'" value="([^"]+)"/',$html,$m);return $m[1]??'';};
     $seed(2);
@@ -165,11 +165,11 @@ try {
     $guest=array_replace($manual,['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'address_id'=>$a]);
     request('actions/checkout.php',$guest);check($countOrders()===2,'Guest cannot select saved address');
     $guest['address_id']='';request('actions/checkout.php',$guest);
-    $last=$db->query('SELECT user_id,address FROM orders ORDER BY id DESC LIMIT 1')->fetch_assoc();
-    check($countOrders()===3 && $last['user_id']===null && $last['address']==='Custom street','Guest manual checkout preserved');
+    // Since customer-purchase-access, guests must log in before checkout: no guest order is created.
+    check($countOrders()===2 && (int)$db->query('SELECT COUNT(*) FROM orders WHERE user_id IS NULL')->fetch_row()[0]===0,'Guest manual checkout requires login');
     $seed(1);$html=request('pages/checkout.php')[1];
     request('actions/checkout.php',array_replace($guest,['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'address_id'=>$a]));
-    check($countOrders()===3,'Admin cannot use customer address');
+    check($countOrders()===2,'Admin cannot use customer address');
     $seed(2);$csrf=$token(request('pages/addresses.php')[1]);
     request('actions/addresses.php',array_replace($base,['csrf_token'=>$csrf,'operation'=>'delete','id'=>$a]));
     check(str_contains(request('pages/addresses.php')[1],'Bạn chưa lưu địa chỉ nào.'),'Deleting last address safe');

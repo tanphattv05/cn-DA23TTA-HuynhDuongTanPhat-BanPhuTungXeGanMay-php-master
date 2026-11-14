@@ -42,6 +42,25 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                 <p><span class="badge <?= $canAddToCart ? 'bg-success' : 'bg-secondary' ?>">Còn hàng: <?= (int) $product['stock'] ?></span>
                 <?php if ($canAddToCart && (int) $product['stock'] <= 5): ?><span class="badge bg-warning text-dark">Sắp hết hàng</span><?php endif; ?></p>
                 <div class="product-description"><h2 class="form-section-title">Thông tin sản phẩm</h2><p><?= nl2br(htmlspecialchars($product['description'] ?? '', ENT_QUOTES, 'UTF-8')) ?></p></div>
+                <?php if ($compatibleVehicles !== null): ?>
+                <section id="compatible-vehicles" class="mb-3" aria-labelledby="compatible-vehicles-title">
+                    <h2 id="compatible-vehicles-title" class="form-section-title">Xe tương thích</h2>
+                    <?php if (!$compatibleVehicles): ?>
+                    <p class="text-muted mb-0">Chưa có thông tin xe tương thích. Vui lòng liên hệ cửa hàng để được tư vấn.</p>
+                    <?php else: ?>
+                    <ul class="list-unstyled mb-0">
+                        <?php foreach ($compatibleVehicles as $vehicle): ?>
+                        <li class="mb-1">
+                            <strong><?= htmlspecialchars($vehicle['brand'] . ' ' . $vehicle['model'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>:</strong>
+                            <?php foreach ($vehicle['years'] as $year): ?>
+                            <a class="badge text-bg-light border text-decoration-none" href="<?= htmlspecialchars($year['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Xem phụ tùng cho xe này"><?= (int) $year['year'] ?></a>
+                            <?php endforeach; ?>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                </section>
+                <?php endif; ?>
                 <?php if ($canAddToCart): ?>
     <form action="../actions/add_cart.php" method="post" class="mb-3">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">

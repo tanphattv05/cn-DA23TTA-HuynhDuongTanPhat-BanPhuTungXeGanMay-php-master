@@ -17,11 +17,15 @@ Mở tài liệu từ IDE/filesystem thay vì HTTP của website. Không sửa n
 Prepared statements cho input SQL; validation phía server, escape dữ liệu HTML.
 View không truy vấn hoặc xử lý POST. ID/role không tin từ trình duyệt; lịch sử/chi tiết
 customer ràng buộc user_id đã xác thực ngay trong SQL, guest NULL không gán theo tên/phone.
+Chat: cuộc trò chuyện của khách suy ra từ user đã xác thực, không nhận user_id/conversation_id từ
+request; POST + CSRF (AuthCsrf phía khách, token Admin phía quản trị); rate limit 10/30 tin/phút
+kiểm tra trong DB; JSON no-store/nosniff; JS chỉ dùng textContent, View escape nội dung tin.
 
 Auth token riêng dùng random_bytes/hash_equals; login/register/logout có kiểm tra CSRF.
 Logout POST, form navbar dùng auth_csrf_token. Cart/checkout dùng CartCsrf; Admin có
 csrf_token riêng. Checkout còn token gửi một lần. Không truyền token qua query URL.
-Login/logout session_regenerate_id(true), giữ cart; session user không chứa password/hash.
+Login/logout session_regenerate_id(true); login bỏ giỏ ẩn danh, gán cart_owner; logout xóa
+toàn bộ session. Session user không chứa password/hash.
 Logout xóa receipt/dữ liệu riêng tư/token cũ. Đăng ký bỏ qua role input; email UNIQUE
 và xử lý lỗi duplicate key bảo vệ request cạnh tranh. Sai email/sai password chung lỗi.
 

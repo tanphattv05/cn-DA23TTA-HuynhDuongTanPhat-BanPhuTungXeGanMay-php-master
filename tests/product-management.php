@@ -38,7 +38,8 @@ try {
     $created = true;
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
-    foreach (['categories', 'products', 'users'] as $table) {
+    // Product form reads vehicle compatibility since phase 23.3; copy those tables in FK order.
+    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'vehicle_years', 'product_vehicle_compatibility'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);

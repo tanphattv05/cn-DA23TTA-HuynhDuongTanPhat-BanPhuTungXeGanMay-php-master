@@ -17,7 +17,7 @@ $cookie = $originalCookie;
 request('test-session.php?id=1');
 function dashboard_cards(string $html): array {
     $values = [];
-    foreach (customer_test_dom($html)->query('//h2') as $node) $values[] = trim($node->textContent);
+    foreach (customer_test_dom($html)->query('//div[contains(@class,"col-md-4")]//div[contains(@class,"card-body")]/h2') as $node) $values[] = trim($node->textContent);
     return $values;
 }
 $baseCounts = [];
@@ -29,12 +29,12 @@ check($db->query('SELECT DATABASE()')->fetch_row()[0] === $testName, 'Dashboard 
 $db->query('DELETE FROM order_details');
 $db->query('DELETE FROM orders');
 [$status, $html] = request('admin/index.php');
-check($status === 200 && dashboard_cards($html) === array_merge($baseCounts, ['0','0','0 ₫']), 'Empty orders: all counters and zero revenue');
+check($status === 200 && dashboard_cards($html) === array_merge($baseCounts, ['0','0','0 đ']), 'Empty orders: all counters and zero revenue');
 check(str_contains($html, 'Chưa có đơn hàng.') && !str_contains($html, 'order-detail.php?id='), 'Empty dashboard has message and no order links');
 fixture_order(null, 'cancelled', '999.00');
 fixture_order(2, 'pending', '888.00');
 $html = request('admin/index.php')[1];
-check(dashboard_cards($html) === array_merge($baseCounts, ['2','1','0 ₫']), 'Pending and cancelled never contribute to revenue');
+check(dashboard_cards($html) === array_merge($baseCounts, ['2','1','0 đ']), 'Pending and cancelled never contribute to revenue');
 $db->query('DELETE FROM order_details');
 $db->query('DELETE FROM orders');
 $states = ['pending','confirmed','shipping','completed','cancelled'];
@@ -49,13 +49,13 @@ $db->query("UPDATE orders SET created_at=DATE_SUB('2025-01-31 12:00:00', INTERVA
 $beforeOrders = $db->query('SELECT id,status,total FROM orders ORDER BY id')->fetch_all(MYSQLI_ASSOC);
 $beforeStock = order_test_stock();
 [$status, $html] = request('admin/index.php');
-check($status === 200 && dashboard_cards($html) === array_merge($baseCounts, ['15','3','2.700 ₫']), 'Mixed states: counts and completed-only revenue are exact');
+check($status === 200 && dashboard_cards($html) === array_merge($baseCounts, ['15','3','2.700 đ']), 'Mixed states: counts and completed-only revenue are exact');
 $dom = customer_test_dom($html);
 $links = [];
-foreach ($dom->query('//tbody/tr/td/a') as $node) $links[] = $node->getAttribute('href');
+foreach ($dom->query('//tbody/tr/td/a[starts-with(@href,"order-detail.php")]') as $node) $links[] = $node->getAttribute('href');
 $expectedIds = array_slice(array_reverse($ids), 0, 10);
 check($links === array_map(fn($id) => 'order-detail.php?id=' . $id, $expectedIds), 'Exactly ten recent orders by ID descending, correct detail links');
-foreach ($dom->query('//tbody/tr') as $index => $row) {
+foreach ($dom->query('//tbody/tr[td/a[starts-with(@href,"order-detail.php")]]') as $index => $row) {
     $stateIndex = (14 - $index) % 5;
     $badge = $dom->query('.//span', $row)->item(0);
     check(trim($badge->textContent) === $labels[$stateIndex] && $badge->getAttribute('class') === 'badge ' . $classes[$stateIndex], 'Recent order status label and color: row ' . $index);

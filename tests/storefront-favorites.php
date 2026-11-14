@@ -47,6 +47,9 @@ check(str_contains(request('pages/products.php?q=Favorite')[1],'aria-pressed="tr
 check(request('actions/toggle_favorite.php',array_replace($post,['product_id'=>(string)$favoriteOut]))[0]===303,'Favorites can save sold-out product');
 $dom=customer_test_dom(request('pages/favorites.php')[1]);
 check($dom->query('//form[contains(@action,"add_cart")]')->length===1 && $dom->query('//form[contains(@action,"toggle_favorite")]')->length===2,'Favorites only in-stock add-to-cart form');
+// Real login sets cart_owner (customer-purchase-access); mirror it for this fixture session.
+file_put_contents($app.'/favorite-cart-owner.php','<?php session_start(); $_SESSION["cart_owner"]=(int)$_SESSION["user"]["id"];');
+request('favorite-cart-owner.php');
 check(request('actions/add_cart.php',['product_id'=>$favoriteProduct,'quantity'=>1,'csrf_token'=>$token])[0]===303
     && str_contains(request('pages/cart.php')[1],'Favorite &lt;script&gt;'),'Favorites existing cart action works');
 $cookie=$temp.'/favorite-b.txt';request('test-session.php?id='.$favoriteB);

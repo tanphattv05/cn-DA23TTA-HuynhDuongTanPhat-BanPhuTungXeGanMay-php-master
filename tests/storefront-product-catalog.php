@@ -28,6 +28,8 @@ $fetchCatalog=static function(array $query=[]):array {
     return ['status'=>$status,'html'=>$html,'dom'=>$dom,'ids'=>$ids,'total'=>$summary?(int)$summary->getAttribute('data-total'):null,'page'=>$summary?(int)$summary->getAttribute('data-page'):null,'pages'=>$summary?(int)$summary->getAttribute('data-pages'):null];
 };
 $base=['q'=>'Catalog17 Part'];
+// Invalid filters: the results heading stays (data-total=0) but shows no count, no products and an alert.
+$rejected=static fn(array $r):bool=>$r['status']===200 && $r['total']===0 && !$r['ids'] && !preg_match('/sản phẩm · Trang/u',$r['html']);
 $r=$fetchCatalog($base);
 check($r['status']===200 && $r['total']===29 && $r['pages']===3 && count($r['ids'])===12,'Catalog 29 results / 3 pages / 12 rows');
 $all=[];
@@ -52,7 +54,7 @@ check($fetchCatalog(['q'=>"' OR 1=1 --"])['total']===0,'Catalog search injection
 check($fetchCatalog($base+['category'=>(string)$catA])['total']===15,'Catalog valid category');
 foreach(['2147483647','-1','0','abc','1 OR 1=1',['1']] as $bad) {
     $r=$fetchCatalog($base+['category'=>$bad]);
-    check($r['status']===200 && $r['total']===null && !$r['ids'] && $r['dom']->query('//*[@role="alert"]')->length===1,'Catalog invalid/missing category '.json_encode($bad));
+    check($rejected($r) && $r['dom']->query('//*[@role="alert"]')->length===1,'Catalog invalid/missing category '.json_encode($bad));
 }
 foreach([
     ['min_price'=>'1000'],['max_price'=>'1000'],['min_price'=>'1000','max_price'=>'2000'],['min_price'=>'0','max_price'=>'9999999999'],
@@ -62,7 +64,7 @@ foreach([
 }
 foreach(['min_price','max_price'] as $field) foreach(['-1','abc','1e3','1.5','10000000000','999999999999999999999999',['1']] as $bad) {
     $r=$fetchCatalog($base+[$field=>$bad]);
-    check($r['status']===200 && $r['total']===null && !$r['ids'] && str_contains($r['html'],'role="alert"'),'Catalog rejects '.$field.' '.json_encode($bad));
+    check($rejected($r) && str_contains($r['html'],'role="alert"'),'Catalog rejects '.$field.' '.json_encode($bad));
 }
 $r=$fetchCatalog($base+['min_price'=>'2000','max_price'=>'1000']);
 check(!$r['ids'] && str_contains($r['html'],'Giá tối thiểu không được lớn hơn giá tối đa.') && str_contains($r['html'],'value="2000"') && str_contains($r['html'],'value="1000"'),'Catalog reverse bounds retain inputs');
@@ -88,7 +90,7 @@ check(str_contains($stockPage['html'],'stock=in_stock&amp;page=1'),'Catalog pagi
 check($r['dom']->query('//form[@id="catalog-filters" and @method="get" and @action="products.php"]')->length===1 && $r['dom']->query('//form[@id="catalog-filters"]//input[@name="page"]')->length===0,'Catalog GET resets page');
 check($r['dom']->query('//form[@id="catalog-filters"]//a[@href="products.php"]')->length===1,'Catalog clear bare URL');
 check($fetchCatalog($base+['limit'=>'1000'])['ids']===$fetchCatalog($base)['ids'],'Catalog fixed limit ignores request');
-foreach([str_repeat('a',101),['bad']] as $q) check($fetchCatalog(['q'=>$q])['total']===null,'Catalog invalid/long q');
+foreach([str_repeat('a',101),['bad']] as $q) check($rejected($fetchCatalog(['q'=>$q])),'Catalog invalid/long q');
 check($fetchCatalog(['q'=>'   '])['total']===$fetchCatalog()['total'],'Catalog empty trimmed q');
 check(!preg_match('/mysqli_|\bSELECT .+ FROM|\$_GET|\$_POST/',file_get_contents($root.'/scr/frontend/Views/storefront/products/index.php')),'Catalog View presentation only');
 $model=new \MotoParts\App\Models\StorefrontProduct($db);

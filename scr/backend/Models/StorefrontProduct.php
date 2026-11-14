@@ -77,6 +77,18 @@ final class StorefrontProduct
         return compact('brands', 'models', 'years', 'brand', 'model', 'year');
     }
 
+    public function compatibleVehicles(int $productId): array
+    {
+        return $this->rows(
+            'SELECT b.id AS brand_id, b.name AS brand_name, m.id AS model_id, m.name AS model_name, y.id AS year_id, y.year
+             FROM product_vehicle_compatibility pvc
+             INNER JOIN vehicle_years y ON y.id = pvc.vehicle_year_id
+             INNER JOIN vehicle_models m ON m.id = y.model_id
+             INNER JOIN vehicle_brands b ON b.id = m.brand_id
+             WHERE pvc.product_id = ?
+             ORDER BY b.name, b.id, m.name, m.id, y.year, y.id', 'i', [$productId]);
+    }
+
     public function priceBounds(): array
     {
         return $this->rows('SELECT MIN(p.price) AS minimum, MAX(p.price) AS maximum' . self::FROM)[0];

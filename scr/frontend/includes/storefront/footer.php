@@ -34,5 +34,7 @@
     src="/cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/assets/js/main.js">
 </script>
 
+<?php require __DIR__ . '/chat-widget.php'; ?>
+
 </body>
 </html>

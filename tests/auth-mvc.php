@@ -9,6 +9,7 @@ session_start();
 if (isset($_POST['seed'])) $_SESSION=['cart'=>[123=>2],'cart_csrf_token'=>'cart-marker','csrf_token'=>'admin-marker'];
 if (isset($_POST['user_id'])) $_SESSION['user']=['id'=>(int)$_POST['user_id'],'fullname'=>'Forged','role'=>$_POST['role']??'customer'];
 if (isset($_POST['private'])) { $_SESSION['completed_order_id']=999; $_SESSION['checkout_old']=['address'=>'Private']; }
+if (isset($_POST['owned_cart'])) $_SESSION['cart']=[123=>2];
 echo json_encode(['sid'=>session_id(),'session'=>$_SESSION]);
 PHP
 );
@@ -57,30 +58,36 @@ foreach (['bad',''] as $tokenBad) {
     request('actions/login.php',array_replace($login,['csrf_token'=>$tokenBad]));
     check(!isset(auth_state()['session']['user']),'Bad login CSRF rejected');
 }
+request('auth-state.php',['owned_cart'=>1]);
 $before=auth_state();
 [$status,,$headers]=request('actions/login.php',$login);
 $after=auth_state();
 check($status===303 && str_contains($headers,'Location: ../index.php') && !str_contains($headers,'example.com'),'Customer login fixed redirect');
-check($before['sid']!==$after['sid'] && $after['session']['cart']==$before['session']['cart'],'Login regenerates session while preserving cart');
+// Purchases require a signed-in customer: an anonymous cart is not carried into the account.
+check($before['sid']!==$after['sid'] && $before['session']['cart']==[123=>2] && !isset($after['session']['cart']) && ($after['session']['cart_owner']??null)===$authUserId,'Login regenerates session and starts customer-owned cart');
 check($after['session']['user']['id']===$authUserId && $after['session']['user']['role']==='customer','Login identity cannot be forged by POST');
 $keys=array_keys($after['session']['user']); sort($keys);
 check($keys===['email','fullname','id','phone','role'] && !str_contains(json_encode($after['session']),$secret) && !str_contains(json_encode($after['session']),$created['password']),'Session has only public user fields');
-check($after['session']['cart_csrf_token']==='cart-marker' && $after['session']['csrf_token']==='admin-marker','Login preserves other feature CSRF tokens');
+check(!isset($after['session']['cart_csrf_token']) && $after['session']['csrf_token']==='admin-marker','Login rotates purchase CSRF token and keeps Admin token');
 check(request('admin/index.php')[0]===403,'Customer denied Admin');
 $html=request('pages/products.php')[1];
-check(str_contains($html,'Nguyễn &lt;b&gt;Khách&lt;/b&gt;') && str_contains($html,'method="post"') && !preg_match('~href="[^"]*actions/logout.php~',$html),'Storefront navbar has escaped user and POST logout');
+// Phase 21: customers get a "Tài khoản" menu; the name is shown (escaped) on the profile page.
+check(str_contains($html,'id="customer-account-toggle"') && !str_contains($html,'Nguyễn <b>Khách</b>') && str_contains($html,'method="post"') && !preg_match('~href="[^"]*actions/logout.php~',$html),'Storefront navbar has account menu, no raw user HTML and POST logout');
+$profileHtml=request('pages/profile.php')[1];
+check(str_contains($profileHtml,'Nguyễn &lt;b&gt;Khách&lt;/b&gt;') && !str_contains($profileHtml,'Nguyễn <b>Khách</b>'),'Customer name escaped on profile');
 $newAuthToken=customer_test_dom($html)->query('//form[contains(@action,"logout.php")]/input[@name="auth_csrf_token"]')->item(0)->getAttribute('value');
 check(request('actions/logout.php')[0]===303 && isset(auth_state()['session']['user']),'GET logout does not sign out');
 foreach ([[],['auth_csrf_token'=>'bad']] as $data) {
     request('actions/logout.php',$data);
     check(isset(auth_state()['session']['user']),'Missing/wrong logout CSRF leaves identity');
 }
-request('auth-state.php',['private'=>1]);
+request('auth-state.php',['private'=>1,'owned_cart'=>1]);
 $before=auth_state();
 request('actions/logout.php',['auth_csrf_token'=>$newAuthToken]);
 $after=auth_state();
 check(!isset($after['session']['user']) && !isset($after['session']['completed_order_id']) && !isset($after['session']['checkout_old']),'Logout removes authentication and private receipt');
-check($after['sid']!==$before['sid'] && $after['session']['cart']==$before['session']['cart'],'Logout regenerates session and retains cart');
+check($after['sid']!==$before['sid'] && $before['session']['cart']==[123=>2] && !isset($after['session']['cart']) && !isset($after['session']['cart_owner']),'Logout regenerates session and clears customer cart');
+check(request('pages/cart.php')[0]===302 && request('pages/checkout.php')[0]===302,'Guest blocked from cart and checkout after logout');
 check(request('admin/index.php')[0]===302 && request('pages/my-orders.php')[0]===302 && request('pages/order-detail.php?id=1')[0]===302,'Guest blocked from Admin and private orders');
 check(str_contains(request('pages/products.php')[1],'Đăng nhập'),'Navbar becomes guest after logout');
 $hash=password_hash('Admin-test-secret',PASSWORD_DEFAULT);
@@ -195,6 +202,6 @@ try {
 } finally { $db->query('RENAME TABLE auth_users_unavailable TO users'); }
 $adminLogoutToken=customer_test_dom(request('admin/index.php')[1])->query('//input[@name="auth_csrf_token"]')->item(0)->getAttribute('value');
 request('actions/logout.php',['auth_csrf_token'=>$adminLogoutToken]);
-check(!isset(auth_state()['session']['user']) && auth_state()['session']['cart']==[123=>2] && request('admin/index.php')[0]===302,'Admin logout preserves cart and removes access');
+check(!isset(auth_state()['session']['user']) && !isset(auth_state()['session']['cart']) && request('admin/index.php')[0]===302,'Admin logout clears session and removes access');
 $cookie=$authOriginalCookie;
 echo 'Auth MVC checks completed: '.($checks-$authStart).PHP_EOL;

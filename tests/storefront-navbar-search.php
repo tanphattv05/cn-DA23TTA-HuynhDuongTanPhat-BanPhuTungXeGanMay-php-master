@@ -25,9 +25,14 @@ foreach([['bad'],str_repeat('x',101)] as $q) {
     [$status,$html]=request('pages/products.php?'.http_build_query(['q'=>$q]));
     check($status===200 && mb_strlen(customer_test_dom($html)->query('//*[@id="navbar-search-q"]')->item(0)->getAttribute('value'))<=100,'Navbar invalid q uses catalog normalization');
 }
-foreach(['index.php','pages/login.php','pages/register.php','pages/cart.php'] as $path) {
+foreach(['index.php','pages/login.php','pages/register.php'] as $path) {
     check(customer_test_dom(request($path.'?q=ignored')[1])->query('//*[@id="navbar-search-q"]')->item(0)->getAttribute('value')==='','Navbar other page empty '.$path);
 }
+// Cart is customer-only (customer-purchase-access); check its navbar as a signed-in customer.
+check(request('pages/cart.php?q=ignored')[0]===302,'Navbar guest cart redirected to login');
+request('ui-fixture.php?view=home/index&member=customer');
+$cartNavbar=customer_test_dom(request('pages/cart.php?q=ignored')[1])->query('//*[@id="navbar-search-q"]')->item(0);
+check($cartNavbar && $cartNavbar->getAttribute('value')==='','Navbar other page empty pages/cart.php (customer)');
 foreach(['customer','admin'] as $role) {
     $dom=customer_test_dom(request('ui-fixture.php?view=home/index&member='.$role)[1]);
     check($dom->query('//form[@id="navbar-search"]')->length===1 && trim($dom->query('//nav//span[contains(@class,"badge")]')->item(0)->textContent)==='3','Navbar badge '.$role);

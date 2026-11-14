@@ -1,7 +1,8 @@
 # Kiến trúc MotoParts
 
-Tài liệu hiện hành sau giai đoạn 14, xác minh ngày 05/10/2026. Nhật ký MVC-PHASE-1
-đến 13 mô tả trạng thái lịch sử; không dùng đường dẫn cũ trong đó để triển khai mới.
+Tài liệu hiện hành sau giai đoạn 14, xác minh ngày 05/10/2026; bổ sung dữ liệu đến giai
+đoạn 24B ngày 14/11/2026. Nhật ký MVC-PHASE-1 đến 13 mô tả trạng thái lịch sử; không dùng
+đường dẫn cũ trong đó để triển khai mới.
 
 ## Một ứng dụng, hai vùng trách nhiệm
 
@@ -21,8 +22,8 @@ bản triển khai dự phòng. Tên template do code chọn, được kiểm tr
 | Thành phần | Vai trò |
 |---|---|
 | scr/index.php, pages, actions, admin | Entrypoint mỏng: guard, bootstrap, gọi action |
-| Controllers/Storefront | Sản phẩm, auth, cart, checkout, lịch sử đơn, trang chủ |
-| Controllers/Admin | Dashboard, danh mục, sản phẩm, khách hàng, đơn hàng |
+| Controllers/Storefront | Sản phẩm (lọc theo xe), bộ chọn xe JSON, auth, cart, checkout, lịch sử đơn, hồ sơ, địa chỉ, yêu thích, đánh giá, chat JSON, trang chủ |
+| Controllers/Admin | Dashboard, danh mục, sản phẩm (gán xe tương thích), hãng/dòng/đời xe, khách hàng, đơn hàng, tin nhắn |
 | Models | Prepared statements, dữ liệu và thao tác transaction/lock |
 | Services | Validation nghiệp vụ auth/cart/checkout; không render HTML |
 | Middleware | Xác thực session với DB, yêu cầu đăng nhập và role Admin |
@@ -43,13 +44,24 @@ session cho hiển thị, quyền thật được kiểm tra ở middleware trư
 - orders lưu snapshot người nhận, note nullable, total và status; user_id nullable cho guest.
 - order_details lưu quantity và price lịch sử; không dùng giá products để sửa đơn cũ.
 - Schema không lưu snapshot tên/ảnh: hiển thị tên/ảnh hiện tại hoặc nhãn thay thế nếu thiếu.
+- favorites, product_reviews: UNIQUE(user_id, product_id), cascade theo user/product; rating 1–5.
+- shipping_addresses: thuộc user, tối đa một địa chỉ mặc định nhờ generated column + UNIQUE.
+- vehicle_brands → vehicle_models → vehicle_years (UNIQUE theo phạm vi cha, RESTRICT khi xóa);
+  product_vehicle_compatibility nối sản phẩm với đời xe, UNIQUE cặp, cascade khi xóa sản phẩm.
+  products.brand là thương hiệu phụ tùng, không phải hãng xe.
+- chat_conversations: đúng một cuộc trò chuyện mỗi customer (UNIQUE user_id, cascade), con trỏ
+  đã đọc hai phía; chat_messages: sender_role customer/admin, sender_id SET NULL khi xóa user,
+  body ≤ 1000 ký tự. Ghi tin trong transaction có khóa và rate limit trong DB (giai đoạn 24).
 
-Chi tiết schema: [database-schema.sql](database-schema.sql), chỉ dùng để cài DB trống.
+Chi tiết schema: [database-schema.sql](database-schema.sql) (14 bảng, gồm hai bảng chat từ giai đoạn
+24B), chỉ dùng để cài DB trống; DB đang dùng cập nhật bằng các file trong docs/migrations.
 
 ## Session và giao dịch
 
 Session user gồm id, fullname, email, phone, role; cart là product_id → quantity.
-Login/logout đổi session ID; logout xóa dữ liệu riêng tư và giữ cart. Auth CSRF tách
+Chỉ customer đã đăng nhập có giỏ hàng (cart_owner = user id); guest vào cart/checkout bị chuyển
+tới đăng nhập, Admin nhận 403. Login/logout đổi session ID; login bỏ giỏ ẩn danh và tạo giỏ mới
+của customer; logout xóa toàn bộ session (kể cả cart). Auth CSRF tách
 khỏi cart/checkout và Admin. Customer chỉ xem đơn theo cả order ID và user_id đã xác thực.
 
 Checkout giữ PHP session lock đến sau commit và cập nhật token/cart. Model khóa sản phẩm

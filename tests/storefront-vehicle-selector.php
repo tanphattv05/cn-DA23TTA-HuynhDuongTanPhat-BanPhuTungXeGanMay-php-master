@@ -125,6 +125,42 @@ try {
     check(!$fetch(['vehicle_brand'=>'1'])[1],'Incomplete selection rejected');
     check(count(array_unique($fetch($vehicle)[1]))===12,'Multiple compatibility links never duplicate cards');
     $dom=$fetch($vehicle)[3];check($dom->query('//form[@id="catalog-filters"]//input[@name="vehicle_year" and @value="1"]')->length===1,'Advanced filters preserve vehicle');
+    // 23.5 completion: active vehicle line, "Bỏ lọc xe" and "Xóa bộ lọc" keeping the vehicle.
+    $attr=static fn($xp,$query,$name)=>($node=$xp->query($query)->item(0))?$node->getAttribute($name):null;
+    $xp=$fetch($vehicle+['q'=>'Compatible','category'=>'1','stock'=>'in_stock','sort'=>'price_asc','page'=>'2'])[3];
+    check(trim($xp->query('//*[@id="vehicle-active"]//strong')->item(0)->textContent ?? '')==='Brand A / Model A / 2020','Active vehicle label shown');
+    check($attr($xp,'//a[@id="vehicle-filter-clear"]','href')==='products.php?q=Compatible&category=1&stock=in_stock&sort=price_asc','Remove vehicle keeps other filters and resets page');
+    check($attr($xp,'//form[@id="catalog-filters"]//div[contains(@class,"catalog-filter-actions")]/a','href')==='products.php?vehicle_brand=1&vehicle_model=1&vehicle_year=1','Clear filters keeps selected vehicle');
+    $xp=$fetch()[3];
+    check($xp->query('//*[@id="vehicle-active"]')->length===0 && $attr($xp,'//form[@id="catalog-filters"]//div[contains(@class,"catalog-filter-actions")]/a','href')==='products.php','No vehicle: no active line and bare clear URL');
+    check($fetch(['vehicle_brand'=>'1'])[3]->query('//*[@id="vehicle-active"]')->length===0,'Incomplete vehicle has no active line');
+    check($fetch(['vehicle_brand'=>'1','vehicle_model'=>'1','vehicle_year'=>'999999'])[3]->query('//*[@id="vehicle-active"]')->length===0,'Invalid vehicle has no active line');
+    $db->query("INSERT INTO vehicle_brands(id,name) VALUES(4,'<script>alert(1)</script>')");
+    $db->query("INSERT INTO vehicle_models(id,brand_id,name) VALUES(4,4,'M&M')");
+    $db->query("INSERT INTO vehicle_years(id,model_id,year) VALUES(4,4,2019)");
+    $db->query("INSERT INTO product_vehicle_compatibility(product_id,vehicle_year_id) VALUES(3,3),(3,4)");
+    $html=$fetch(['vehicle_brand'=>'4','vehicle_model'=>'4','vehicle_year'=>'4'])[2];
+    check(str_contains($html,'&lt;script&gt;alert(1)&lt;/script&gt; / M&amp;M / 2019') && !str_contains($html,'<script>alert(1)</script>'),'Active vehicle label escaped');
+    // Product detail lists compatible vehicles grouped by brand/model with catalog links.
+    $detail=static function($id) {
+        [$status,$html]=request('pages/product-detail.php?id='.$id);
+        $doc=new DOMDocument();@$doc->loadHTML('<?xml encoding="UTF-8">'.$html);
+        return [$status,$html,new DOMXPath($doc)];
+    };
+    [$status,$html,$xp]=$detail(2);
+    $items=[];foreach($xp->query('//*[@id="compatible-vehicles"]//li') as $li)$items[]=preg_replace('/\s+/',' ',trim($li->textContent));
+    check($status===200 && $items===['Brand A Model A: 2020 2021'],'Detail lists compatible years grouped');
+    check($attr($xp,'//*[@id="compatible-vehicles"]//a[normalize-space()="2020"]','href')==='products.php?vehicle_brand=1&vehicle_model=1&vehicle_year=1','Detail year links to vehicle catalog');
+    [$status,$html,$xp]=$detail(3);
+    $items=[];foreach($xp->query('//*[@id="compatible-vehicles"]//li') as $li)$items[]=preg_replace('/\s+/',' ',trim($li->textContent));
+    check($items===['<script>alert(1)</script> M&M: 2019','Brand A Model A: 2020 2021','Brand B Model B: 2022'] && !str_contains($html,'<script>alert(1)</script>'),'Detail groups several brands and escapes names');
+    [$status,$html]=$detail(1);
+    check($status===200 && str_contains($html,'Xe tương thích') && str_contains($html,'Chưa có thông tin xe tương thích'),'Detail without compatibility shows message');
+    $before=$db->query('SELECT COUNT(*) FROM product_vehicle_compatibility')->fetch_row()[0];
+    $detail(2);check($db->query('SELECT COUNT(*) FROM product_vehicle_compatibility')->fetch_row()[0]===$before,'Detail is read-only');
+    $db->query('DROP TABLE product_vehicle_compatibility');
+    [$status,$html]=$detail(2);
+    check($status===200 && str_contains($html,'Compatible 2') && !str_contains($html,'id="compatible-vehicles"'),'Detail still renders before vehicle migration');
     if (in_array('--browser',$argv,true)) {
         putenv('MOTOPARTS_UI_BASE_URL=http://127.0.0.1:'.$port.'/'.$project.'/scr/');
         passthru('node '.escapeshellarg($root.'/tests/storefront-vehicle-selector-browser.mjs'),$exit);

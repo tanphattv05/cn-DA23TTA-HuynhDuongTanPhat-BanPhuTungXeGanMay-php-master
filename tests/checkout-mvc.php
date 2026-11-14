@@ -19,8 +19,9 @@ if (isset($_POST['reset'])) $_SESSION=['csrf_token'=>'admin-preserved'];
 if (isset($_POST['cart'])) $_SESSION['cart']=json_decode($_POST['cart'],true);
 if (isset($_POST['user'])) {
     $id=(int)$_POST['user'];
-    if ($id) $_SESSION['user']=['id'=>$id,'fullname'=>'Session display','phone'=>'000000000','role'=>$id===1?'admin':'customer'];
-    else unset($_SESSION['user']);
+    // Same cart ownership that Authenticate::requireCustomer(true) and login establish.
+    if ($id) { $_SESSION['user']=['id'=>$id,'fullname'=>'Session display','phone'=>'000000000','role'=>$id===1?'admin':'customer']; if ($id!==1) $_SESSION['cart_owner']=$id; }
+    else unset($_SESSION['user'], $_SESSION['cart_owner']);
 }
 echo json_encode(['cart'=>$_SESSION['cart']??[], 'has_cart'=>isset($_SESSION['cart']),
     'old'=>$_SESSION['checkout_old']??null, 'error'=>$_SESSION['checkout_error']??null,
@@ -53,7 +54,15 @@ $checkoutOriginalCookie=$cookie;
 $cookie=$temp.'/checkout-tests.txt';
 $recipient=['fullname'=>'  Nguyễn <b>Khách</b>  ','phone'=>'090 123 4567','address'=>'  Test <em>address</em>  ','note'=>'<script>note</script>'];
 $baseCart=[$checkoutA=>2,$checkoutB=>3];
-checkout_seed([]);
+checkout_seed($baseCart);
+foreach (['pages/checkout.php','pages/order-success.php'] as $path) {
+    [$status,,$headers]=request($path);
+    check($status===302 && preg_match('~Location: [^\r\n]*/pages/login\.php~i',$headers), 'Guest checkout page redirected to login: '.$path);
+}
+$guestBefore=checkout_snapshot();
+[$status,,$headers]=request('actions/checkout.php',$recipient+['csrf_token'=>'x','submit_token'=>'y']);
+check($status===302 && checkout_snapshot()===$guestBefore && !checkout_state()['has_cart'], 'Guest checkout POST creates no order and drops anonymous cart');
+checkout_seed([],2);
 check(request('pages/checkout.php')[0]===303 && str_contains(request('pages/cart.php')[1],'Giỏ hàng đang trống'), 'Empty checkout redirects with message');
 checkout_seed($baseCart,2);
 $tokens=checkout_form();
@@ -106,25 +115,29 @@ try {
     request('actions/checkout.php',$recipient+$tokens);
     check(checkout_snapshot()===$before && checkout_state()['cart']==$baseCart, 'Zero affected stock rows rolls back first product and all details');
 } finally { $db->query('DROP TRIGGER checkout_no_stock'); }
-checkout_seed($baseCart);
-$guestTokens=checkout_form();
+checkout_seed($baseCart,2);
+$firstTokens=checkout_form();
 $db->query('UPDATE products SET price=13.37 WHERE id='.$checkoutA);
-[$status,,$headers]=request('actions/checkout.php',$recipient+$guestTokens+['user_id'=>2,'price'=>0,'total'=>0,'return_to'=>'https://example.com']);
-$guestOrder=$db->query('SELECT id,user_id,fullname,phone,address,note,total,status FROM orders ORDER BY id DESC LIMIT 1')->fetch_assoc();
-$guestId=(int)$guestOrder['id'];
-check($status===303 && str_contains($headers,'../pages/order-success.php') && $guestOrder['user_id']===null && $guestOrder['status']==='pending', 'Guest pending order uses session identity and safe PRG');
-check($guestOrder['total']==='27.04' && $guestOrder['phone']==='0901234567' && $guestOrder['fullname']==='Nguyễn <b>Khách</b>', 'Order rereads current DB prices and normalized recipient');
-$sum=$db->query('SELECT SUM(price*quantity) FROM order_details WHERE order_id='.$guestId)->fetch_row()[0];
-check($sum==='27.04' && $db->query('SELECT price FROM order_details WHERE order_id='.$guestId.' AND product_id='.$checkoutA)->fetch_row()[0]==='13.37', 'Historical price and exact total match details');
+[$status,,$headers]=request('actions/checkout.php',$recipient+$firstTokens+['user_id'=>1,'price'=>0,'total'=>0,'return_to'=>'https://example.com']);
+$firstOrder=$db->query('SELECT id,user_id,fullname,phone,address,note,total,status FROM orders ORDER BY id DESC LIMIT 1')->fetch_assoc();
+$firstId=(int)$firstOrder['id'];
+check($status===303 && str_contains($headers,'../pages/order-success.php') && (int)$firstOrder['user_id']===2 && $firstOrder['status']==='pending', 'Customer pending order uses session identity and safe PRG');
+check($firstOrder['total']==='27.04' && $firstOrder['phone']==='0901234567' && $firstOrder['fullname']==='Nguyễn <b>Khách</b>', 'Order rereads current DB prices and normalized recipient');
+$sum=$db->query('SELECT SUM(price*quantity) FROM order_details WHERE order_id='.$firstId)->fetch_row()[0];
+check($sum==='27.04' && $db->query('SELECT price FROM order_details WHERE order_id='.$firstId.' AND product_id='.$checkoutA)->fetch_row()[0]==='13.37', 'Historical price and exact total match details');
 check((int)$db->query('SELECT stock FROM products WHERE id='.$checkoutA)->fetch_row()[0]===18 && (int)$db->query('SELECT stock FROM products WHERE id='.$checkoutB)->fetch_row()[0]===27, 'Commit deducts both products correctly');
 $state=checkout_state();
 check(!$state['has_cart'] && $state['old']===null && $state['error']===null && $state['submit']===null, 'Only commit clears cart, input, error and one-use token');
-$afterGuest=checkout_snapshot();
-request('actions/checkout.php',$recipient+$guestTokens);
-check(checkout_snapshot()===$afterGuest, 'Replaying successful submission token cannot create another order');
+$afterFirst=checkout_snapshot();
+request('actions/checkout.php',$recipient+$firstTokens);
+check(checkout_snapshot()===$afterFirst, 'Replaying successful submission token cannot create another order');
 $html=request('pages/order-success.php?id=999999')[1];
-check(str_contains($html,'#'.$guestId) && !str_contains($html,'href="order-detail.php') && !str_contains($html,'badge bg-danger'), 'Guest success uses only receipt session and cart badge clears');
-check(request('pages/order-success.php')[0]===303 && checkout_snapshot()===$afterGuest, 'Refresh success does not create order or disclose another receipt');
+check(str_contains($html,'#'.$firstId) && str_contains($html,'order-detail.php?id='.$firstId) && !str_contains($html,'order-detail.php?id=999999') && !str_contains($html,'badge bg-danger'), 'Success uses only receipt session and cart badge clears');
+check(request('pages/order-success.php')[0]===303 && checkout_snapshot()===$afterFirst, 'Refresh success does not create order or disclose another receipt');
+// Historical guest order (user_id NULL) from before login was required; still shown in Admin.
+$db->query("INSERT INTO orders(user_id,fullname,phone,address,note,total,status) VALUES (NULL,'Legacy guest','0907777777','Legacy address',NULL,'26.74','pending')");
+$guestId=(int)$db->insert_id;
+$db->query('INSERT INTO order_details(order_id,product_id,quantity,price) VALUES ('.$guestId.','.$checkoutA.',2,13.37)');
 checkout_seed([$checkoutA=>1],2);
 $customerTokens=checkout_form();
 request('actions/checkout.php',$recipient+$customerTokens+['user_id'=>1]);
@@ -134,39 +147,44 @@ check((int)$customerOrder['user_id']===2, 'Customer order uses server session ID
 check(str_contains(request('pages/order-success.php')[1],'order-detail.php?id='.$customerOrderId), 'Customer success links to owned order');
 check(request('pages/order-detail.php?id='.$customerOrderId)[0]===200 && request('pages/order-detail.php?id='.$guestId)[0]===404, 'Customer sees own order but not guest order');
 check(str_contains(request('pages/my-orders.php')[1],'order-detail.php?id='.$customerOrderId), 'Customer history includes new order');
+$db->query("INSERT INTO users(fullname,email,password,role) VALUES ('Checkout other','checkout-other@test.invalid','unused','customer')");
+request('checkout-state.php',['user'=>(string)$db->insert_id]);
+check(request('pages/order-detail.php?id='.$customerOrderId)[0]===404, 'Other customer account cannot view customer order');
 request('checkout-state.php',['user'=>'1']);
-check(request('pages/order-detail.php?id='.$customerOrderId)[0]===404, 'Other authenticated account cannot view customer order');
+check(request('pages/order-detail.php?id='.$customerOrderId)[0]===403, 'Admin cannot use customer order history');
 request('checkout-state.php',['cart'=>json_encode([$checkoutA=>1])]);
-check(request('pages/checkout.php')[0]===200,'Admin can open storefront checkout');
-// Admin views and cancellation on the newly placed guest order.
-$adminHtml=request('admin/order-detail.php?id='.$guestId)[1];
-check(str_contains($adminHtml,'Khách vãng lai') && str_contains($adminHtml,'13,37') && str_contains(request('admin/orders.php?q='.$guestId)[1],'order-detail.php?id='.$guestId), 'Admin sees guest and historical price');
+check(request('pages/checkout.php')[0]===403 && !checkout_state()['has_cart'],'Admin cannot open storefront checkout; purchase state cleared');
+// Admin views on the legacy guest order; cancellation on the newly placed customer order.
+$adminGuestHtml=request('admin/order-detail.php?id='.$guestId)[1];
+check(str_contains($adminGuestHtml,'Khách vãng lai') && str_contains($adminGuestHtml,'13,37'), 'Admin still sees legacy guest order');
+$adminHtml=request('admin/order-detail.php?id='.$firstId)[1];
+check(!str_contains($adminHtml,'Khách vãng lai') && str_contains($adminHtml,'13,37') && str_contains(request('admin/orders.php?q='.$firstId)[1],'order-detail.php?id='.$firstId), 'Admin sees customer order and historical price');
 $db->query('UPDATE products SET price=99.00 WHERE id='.$checkoutA);
-check(str_contains(request('admin/order-detail.php?id='.$guestId)[1],'13,37') && $db->query('SELECT total FROM orders WHERE id='.$guestId)->fetch_row()[0]==='27.04', 'Changing current product price leaves historical order unchanged');
+check(str_contains(request('admin/order-detail.php?id='.$firstId)[1],'13,37') && $db->query('SELECT total FROM orders WHERE id='.$firstId)->fetch_row()[0]==='27.04', 'Changing current product price leaves historical order unchanged');
 $dashboard=request('admin/index.php')[1];
 $expectedRevenue=$db->query("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='completed'")->fetch_row()[0];
 $dashboardValues=dashboard_cards($dashboard);
-check(end($dashboardValues)===number_format((float)$expectedRevenue,0,',','.').' ₫', 'Dashboard revenue excludes new pending orders');
+check(end($dashboardValues)===number_format((float)$expectedRevenue,0,',','.').' đ', 'Dashboard revenue excludes new pending orders');
 $adminToken=customer_test_dom($adminHtml)->query('//input[@name="csrf_token"]')->item(0)->getAttribute('value');
 $stockBefore=(int)$db->query('SELECT stock FROM products WHERE id='.$checkoutA)->fetch_row()[0];
-$cancel=['order_id'=>$guestId,'status'=>'cancelled','csrf_token'=>$adminToken,'return_to'=>'detail'];
+$cancel=['order_id'=>$firstId,'status'=>'cancelled','csrf_token'=>$adminToken,'return_to'=>'detail'];
 request('admin/update-order.php',$cancel);
 request('admin/update-order.php',$cancel);
 check((int)$db->query('SELECT stock FROM products WHERE id='.$checkoutA)->fetch_row()[0]===$stockBefore+2, 'New checkout order cancellation restores stock once');
 checkout_seed([$checkoutA=>1],2147483647);
-check(request('pages/checkout.php')[0]===409, 'Deleted/nonexistent session user cannot checkout');
-checkout_seed([$checkoutA=>1]);
+[$status,,$headers]=request('pages/checkout.php');
+check($status===302 && preg_match('~Location: [^\r\n]*/pages/login\.php~i',$headers) && !checkout_state()['has_cart'], 'Deleted/nonexistent session user cannot checkout');
+checkout_seed([$checkoutA=>1],2);
 $tokens=checkout_form();
 request('checkout-state.php',['user'=>'bad']);
 request('checkout-state.php',['user'=>'2147483647']);
 $before=checkout_snapshot();
-request('actions/checkout.php',$recipient+$tokens);
-check(checkout_snapshot()===$before && checkout_state()['has_cart'], 'Deleted user during submission leaves cart intact');
-checkout_seed([$checkoutA=>100,2147483647=>1]);
+check(request('actions/checkout.php',$recipient+$tokens)[0]===302 && checkout_snapshot()===$before, 'Deleted user during submission creates no order');
+checkout_seed([$checkoutA=>100,2147483647=>1],2);
 check(request('pages/checkout.php')[0]===303 && !isset(checkout_state()['cart'][2147483647]) && checkout_state()['cart'][$checkoutA]<100, 'GET checkout reconciles stale cart then returns to cart for review');
-checkout_seed([$checkoutZero=>1]);
+checkout_seed([$checkoutZero=>1],2);
 check(request('pages/checkout.php')[0]===303 && checkout_state()['cart']===[], 'GET checkout handles fully out-of-stock cart');
-checkout_seed([$checkoutA=>1]);
+checkout_seed([$checkoutA=>1],2);
 $db->query('RENAME TABLE products TO checkout_products_unavailable');
 try {
     [$status,$html]=request('pages/checkout.php');
@@ -186,7 +204,7 @@ foreach (['index','success'] as $view) check(!preg_match('/\b(SELECT|mysqli_quer
 
 // DECIMAL boundary: reject overflow before multiplication; preserve all writes atomically.
 $db->query('UPDATE products SET stock=2147483647,price=9999999999.99 WHERE id='.$checkoutA);
-checkout_seed([$checkoutA=>1]);
+checkout_seed([$checkoutA=>1],2);
 $boundaryTokens=checkout_form();
 request('checkout-state.php',['cart'=>json_encode([$checkoutA=>2147483647])]);
 $beforeBoundary=checkout_snapshot();

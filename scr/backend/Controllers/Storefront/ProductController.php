@@ -46,15 +46,21 @@ final class ProductController
         [$filters, $validationErrors, $page] = $this->catalogInput($_GET);
         $categories = []; $total = 0; $totalPages = 1; $pagination = [];
         $priceBounds = ['minimum'=>null, 'maximum'=>null];
+        $vehicleFilter = null;
+        $resetUrl = 'products.php';
         try {
             $model = $this->model();
             $categories = $model->categories();
             $priceBounds = $model->priceBounds();
             if (!$validationErrors && ($filters['vehicle_brand'] !== '' || $filters['vehicle_model'] !== '' || $filters['vehicle_year'] !== '')) {
                 try {
-                    $model->vehicleChoices((int)$filters['vehicle_brand'], (int)$filters['vehicle_model'], (int)$filters['vehicle_year']);
+                    $choices = $model->vehicleChoices((int)$filters['vehicle_brand'], (int)$filters['vehicle_model'], (int)$filters['vehicle_year']);
                     if ($filters['vehicle_brand'] === '' || $filters['vehicle_model'] === '' || $filters['vehicle_year'] === '') {
                         $validationErrors['vehicle'] = 'Vui lòng chọn đủ hãng xe, dòng xe và đời xe.';
+                    } else {
+                        $vehicleFilter = $this->vehicleFilter($filters, $choices);
+                        // "Xóa bộ lọc" clears catalog filters but keeps the selected vehicle.
+                        $resetUrl = $this->catalogUrl(array_intersect_key($filters, array_flip(self::VEHICLE_KEYS)));
                     }
                 } catch (\DomainException $e) { $validationErrors['vehicle'] = $e->getMessage(); }
             }
@@ -76,7 +82,34 @@ final class ProductController
             $error = $this->unavailable($exception);
         }
         $favoriteState = FavoriteController::context(array_map('intval', array_column($products, 'id')));
-        View::storefront('storefront/products/index', compact('products', 'error', 'filters', 'validationErrors', 'categories', 'total', 'totalPages', 'page', 'pagination', 'favoriteState', 'priceBounds'));
+        View::storefront('storefront/products/index', compact('products', 'error', 'filters', 'validationErrors', 'categories', 'total', 'totalPages', 'page', 'pagination', 'favoriteState', 'priceBounds', 'vehicleFilter', 'resetUrl'));
+    }
+
+    private const VEHICLE_KEYS = ['vehicle_brand', 'vehicle_model', 'vehicle_year'];
+
+    // Build a catalog URL from normalized filters: omit empty values and defaults.
+    private function catalogUrl(array $filters, array $extra = []): string
+    {
+        $query = array_filter($filters, static fn($value) => $value !== '');
+        if (($query['stock'] ?? '') === 'all') unset($query['stock']);
+        if (($query['sort'] ?? '') === 'newest') unset($query['sort']);
+        $query += $extra;
+        return 'products.php' . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+    }
+
+    // Labels come from the validated selector lists, so no extra query is needed.
+    private function vehicleFilter(array $filters, array $choices): array
+    {
+        $name = static function (array $rows, int $id): string {
+            foreach ($rows as $row) if ((int)$row['id'] === $id) return (string)$row['name'];
+            return '';
+        };
+        return [
+            'brand' => $name($choices['brands'], (int)$filters['vehicle_brand']),
+            'model' => $name($choices['models'], (int)$filters['vehicle_model']),
+            'year' => $name($choices['years'], (int)$filters['vehicle_year']),
+            'clear_url' => $this->catalogUrl(array_diff_key($filters, array_flip(self::VEHICLE_KEYS))),
+        ];
     }
 
     private function catalogInput(array $query): array
@@ -124,10 +157,7 @@ final class ProductController
     private function catalogPagination(array $filters, int $page, int $totalPages): array
     {
         if ($totalPages <= 1) return [];
-        $query = array_filter($filters, static fn($value) => $value !== '');
-        if ($query['stock'] === 'all') unset($query['stock']);
-        if ($query['sort'] === 'newest') unset($query['sort']);
-        $url = static fn(int $number): string => 'products.php?' . http_build_query($query + ['page'=>$number], '', '&', PHP_QUERY_RFC3986);
+        $url = fn(int $number): string => $this->catalogUrl($filters, ['page'=>$number]);
         $links = [];
         if ($page > 1) $links[] = ['label'=>'Trước','url'=>$url($page-1),'current'=>false];
         $numbers = array_unique(array_merge([1], range(max(1,$page-2),min($totalPages,$page+2)), [$totalPages]));
@@ -150,16 +180,19 @@ final class ProductController
         $product = null;
         $error = '';
         $canAddToCart = false;
+        $compatibleVehicles = null;
         if (!$id) {
             http_response_code(404);
         } else {
             try {
-                $product = $this->model()->find($id);
+                $model = $this->model();
+                $product = $model->find($id);
                 if (!$product) {
                     http_response_code(404);
                 } else {
                     $product = $this->presentation($product);
                     $canAddToCart = (int) $product['stock'] > 0;
+                    $compatibleVehicles = $this->compatibleVehicles($model, (int) $product['id']);
                 }
             } catch (\Throwable $exception) {
                 $error = $this->unavailable($exception);
@@ -170,6 +203,28 @@ final class ProductController
         $favoriteFlash = $_SESSION['favorite_flash'] ?? '';
         unset($_SESSION['favorite_flash']);
         $reviewState = $product ? ReviewController::context((int)$product['id'], $_GET['review_page'] ?? null) : null;
-        View::storefront('storefront/products/detail', compact('product', 'error', 'canAddToCart', 'csrfToken', 'favoriteState', 'favoriteFlash', 'reviewState'));
+        View::storefront('storefront/products/detail', compact('product', 'error', 'canAddToCart', 'csrfToken', 'favoriteState', 'favoriteFlash', 'reviewState', 'compatibleVehicles'));
+    }
+
+    // Group rows as brand → model → years. Returns null when the vehicle tables are
+    // unavailable so the product page still renders before migration 23.
+    private function compatibleVehicles(StorefrontProduct $model, int $productId): ?array
+    {
+        try {
+            $rows = $model->compatibleVehicles($productId);
+        } catch (\Throwable $exception) {
+            error_log('MotoParts compatible vehicles: ' . get_class($exception) . ' code=' . (int) $exception->getCode());
+            return null;
+        }
+        $groups = [];
+        foreach ($rows as $row) {
+            $key = $row['brand_id'] . '-' . $row['model_id'];
+            $groups[$key] ??= ['brand' => $row['brand_name'], 'model' => $row['model_name'], 'years' => []];
+            $groups[$key]['years'][] = [
+                'year' => (int) $row['year'],
+                'url' => $this->catalogUrl(['vehicle_brand' => (string) $row['brand_id'], 'vehicle_model' => (string) $row['model_id'], 'vehicle_year' => (string) $row['year_id']]),
+            ];
+        }
+        return array_values($groups);
     }
 }

@@ -25,9 +25,14 @@ rà mọi base URL trong runtime và chạy lại test; tài liệu này giữ c
 
 Với cài mới, trong phpMyAdmin tạo database trống tên phutung_xemay, charset utf8mb4,
 collation utf8mb4_general_ci. Import [database-schema.sql](database-schema.sql).
-File chỉ có 5 CREATE TABLE theo thứ tự categories, users, products, orders, order_details;
+File chỉ có 14 CREATE TABLE theo thứ tự khóa ngoại: categories, users, products, orders,
+order_details, favorites, product_reviews, shipping_addresses, vehicle_brands, vehicle_models,
+vehicle_years, product_vehicle_compatibility, chat_conversations, chat_messages;
 không có dữ liệu hoặc tài khoản mẫu, không tạo/drop database. Không import file này
 vào DB đang có dữ liệu. Nếu phục hồi hệ thống đang dùng, dùng backup riêng của chủ dự án.
+DB cũ chỉ có 5 bảng gốc: sao lưu rồi import một lần, theo thứ tự, các file còn thiếu trong
+docs/migrations (phase-18, phase-19, phase-21.2, phase-23, phase-24-chat).
+Cài mới từ database-schema.sql đã có sẵn hai bảng chat; không import thêm phase-24-chat.sql.
 
 Chỉnh bốn biến kết nối host, username, password, database tại
 scr/backend/config/database.php theo tài khoản DB do người cài quản lý. Đây là nguồn

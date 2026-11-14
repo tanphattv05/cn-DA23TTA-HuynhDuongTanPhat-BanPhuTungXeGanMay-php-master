@@ -41,6 +41,12 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         </div>
     </section>
     <script src="../assets/js/vehicle-selector.js?v=<?= hash_file('sha256', dirname(__DIR__, 4) . '/assets/js/vehicle-selector.js') ?>" defer></script>
+    <?php if (!empty($vehicleFilter)): ?>
+    <div id="vehicle-active" class="alert alert-secondary d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+        <span>Đang lọc theo xe: <strong><?= htmlspecialchars($vehicleFilter['brand'] . ' / ' . $vehicleFilter['model'] . ' / ' . $vehicleFilter['year'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></strong></span>
+        <a id="vehicle-filter-clear" class="btn btn-sm btn-outline-dark" href="<?= htmlspecialchars($vehicleFilter['clear_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Bỏ lọc xe</a>
+    </div>
+    <?php endif; ?>
     <?php
     $filtersExpanded = !empty($validationErrors);
     ?>
@@ -99,7 +105,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
             </div>
             <div class="catalog-filter-actions mt-3">
                 <button type="submit" class="btn btn-danger">Áp dụng</button>
-                <a href="products.php" class="btn btn-outline-dark">Xóa bộ lọc</a>
+                <a href="<?= htmlspecialchars($resetUrl ?? 'products.php', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" class="btn btn-outline-dark">Xóa bộ lọc</a>
             </div>
         </div>
     </form>

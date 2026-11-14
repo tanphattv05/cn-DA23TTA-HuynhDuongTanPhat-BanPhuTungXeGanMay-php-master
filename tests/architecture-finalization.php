@@ -25,9 +25,11 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app.'/fro
 // a uniquely named empty database. Never run its DDL on the application DB.
 $schemaSql = file_get_contents($root . '/docs/database-schema.sql');
 $schemaBody = preg_replace('/^--[^\r\n]*(?:\r?\n|$)/m', '', $schemaSql);
-preg_match_all('/CREATE TABLE `(categories|users|products|orders|order_details)` \([\s\S]*?\) ENGINE=InnoDB[^;]*;/',$schemaBody,$schemaParts,PREG_SET_ORDER);
+// Five core tables plus migrations 18, 19, 21.2, 23 and 24, in foreign-key order.
+$schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','vehicle_years','product_vehicle_compatibility','chat_conversations','chat_messages'];
+preg_match_all('/CREATE TABLE `(' . implode('|', $schemaTables) . ')` \([\s\S]*?\) ENGINE=InnoDB[^;]*;/',$schemaBody,$schemaParts,PREG_SET_ORDER);
 $schemaOrder = array_column($schemaParts, 1);
-check($schemaOrder === ['categories','users','products','orders','order_details'], 'Schema has only five dependency-ordered tables');
+check($schemaOrder === $schemaTables, 'Schema has only fourteen dependency-ordered tables');
 $schemaRemainder = $schemaBody;
 foreach ($schemaParts as $part) $schemaRemainder = str_replace($part[0], '', $schemaRemainder);
 check(trim($schemaRemainder) === '', 'Schema has no data, extra statements or credentials');
@@ -42,7 +44,7 @@ $live->query('CREATE DATABASE `' . $schemaDb . '` CHARACTER SET utf8mb4 COLLATE 
 try {
     $schemaConnection = new mysqli($host, $username, $password, $schemaDb);
     foreach ($schemaParts as $part) $schemaConnection->query($part[0]);
-    check($schemaConnection->query('SHOW TABLES')->num_rows === 5, 'Schema imports successfully in empty isolated database');
+    check($schemaConnection->query('SHOW TABLES')->num_rows === count($schemaTables), 'Schema imports successfully in empty isolated database');
     foreach ($schemaOrder as $table) check((int)$schemaConnection->query('SELECT COUNT(*) FROM `' . $table . '`')->fetch_row()[0] === 0, 'Install schema contains no records: ' . $table);
 } finally {
     if ($schemaConnection) $schemaConnection->close();

@@ -27,7 +27,8 @@ final class View
         if (!is_file($file)) {
             throw new \RuntimeException('View unavailable.');
         }
-        global $baseUrl;
+        // $adminChatUnread is computed by the Admin middleware (null if chat is unavailable).
+        global $baseUrl, $adminChatUnread;
         extract($variables, EXTR_SKIP);
         $adminDirectory = dirname(__DIR__, 2) . '/frontend/includes/admin';
         require $adminDirectory . '/header.php';

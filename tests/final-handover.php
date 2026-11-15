@@ -38,9 +38,9 @@ try {
     }
     $schema = preg_replace('/^--[^\r\n]*/m','',file_get_contents($root.'/docs/database-schema.sql'));
     // Five core tables plus migrations 18, 19, 21.2, 23 and 24, in foreign-key order.
-    $schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','vehicle_years','product_vehicle_compatibility','chat_conversations','chat_messages'];
+    $schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','product_vehicle_compatibility','chat_conversations','chat_messages'];
     preg_match_all('/CREATE TABLE `(' . implode('|', $schemaTables) . ')` \([\s\S]*?\) ENGINE=InnoDB[^;]*;/', $schema, $tables);
-    verify($tables[1] === $schemaTables && trim(str_replace($tables[0],'',$schema)) === '', 'Schema is fourteen DDL statements only');
+    verify($tables[1] === $schemaTables && trim(str_replace($tables[0],'',$schema)) === '', 'Schema is thirteen DDL statements only');
     $example = file_get_contents($root.'/scr/backend/config/database.example.php');
     verify(str_contains($example, "\$username = '';") && str_contains($example, "\$password = '';"), 'Sample has no account credentials');
     $docs = array_merge([$root.'/README.md'], files_under($root.'/docs'), files_under($root.'/tests'));
@@ -68,6 +68,8 @@ try {
             'scr/pages/register.php'=>200,'scr/pages/cart.php'=>302,'scr/pages/my-orders.php'=>302,
             'scr/pages/checkout.php'=>302,'scr/pages/order-success.php'=>302,
             'scr/assets/css/style.css'=>200,'scr/assets/js/main.js'=>200,
+            'scr/assets/vendor/bootstrap-5.3.3/css/bootstrap.min.css'=>200,'scr/assets/vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js'=>200,'scr/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js'=>200,
+            'scr/assets/vendor/bootstrap-icons-1.11.3/font/bootstrap-icons.min.css'=>200,'scr/assets/vendor/bootstrap-icons-1.11.3/font/fonts/bootstrap-icons.woff2'=>200,
             'scr/admin/assets/adminlte/css/adminlte.min.css'=>200,'scr/admin/assets/adminlte/js/adminlte.min.js'=>200,
             'scr/backend/config/database.php'=>403,'scr/backend/config/database.example.php'=>403,
             'scr/frontend/includes/storefront/header.php'=>403,'scr/app/bootstrap.php'=>404,

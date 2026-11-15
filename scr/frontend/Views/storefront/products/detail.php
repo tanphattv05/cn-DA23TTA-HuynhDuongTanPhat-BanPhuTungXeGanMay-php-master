@@ -51,10 +51,8 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                     <ul class="list-unstyled mb-0">
                         <?php foreach ($compatibleVehicles as $vehicle): ?>
                         <li class="mb-1">
-                            <strong><?= htmlspecialchars($vehicle['brand'] . ' ' . $vehicle['model'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>:</strong>
-                            <?php foreach ($vehicle['years'] as $year): ?>
-                            <a class="badge text-bg-light border text-decoration-none" href="<?= htmlspecialchars($year['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Xem phụ tùng cho xe này"><?= (int) $year['year'] ?></a>
-                            <?php endforeach; ?>
+                            <a class="fw-bold text-decoration-none" href="<?= htmlspecialchars($vehicle['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Xem phụ tùng cho hãng này"><?= htmlspecialchars($vehicle['brand'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></a>:
+                            <?php foreach ($vehicle['models'] as $index => $vehicleModel): ?><?= $index ? ', ' : ' ' ?><a href="<?= htmlspecialchars($vehicleModel['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Xem phụ tùng cho dòng xe này"><?= htmlspecialchars($vehicleModel['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></a><?php endforeach; ?>
                         </li>
                         <?php endforeach; ?>
                     </ul>

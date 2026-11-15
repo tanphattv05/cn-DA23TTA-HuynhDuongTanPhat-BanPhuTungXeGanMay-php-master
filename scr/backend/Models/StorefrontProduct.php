@@ -15,6 +15,57 @@ final class StorefrontProduct
         $this->connection = $connection;
     }
 
+    // Data for the navbar "Sản phẩm" menu: [categories, vehicle tree]. The catalog passes its
+    // (vehicle-enriched) categories; other pages load them here. Any DB error: [[], []], so the
+    // menu keeps only "Tất cả sản phẩm".
+    public static function navbarMenu(?array $categories = null): array
+    {
+        try {
+            $conn = null;
+            require dirname(__DIR__) . '/config/database.php';
+            if (!$conn instanceof \mysqli) return [[], []];
+            try {
+                $model = new self($conn);
+                return [$categories ?? $model->categories(), $model->vehicleMenu()];
+            } finally { $conn->close(); }
+        } catch (\Throwable $exception) {
+            error_log('MotoParts navbar menu: ' . get_class($exception) . ' code=' . (int) $exception->getCode());
+            return [[], []];
+        }
+    }
+
+    // Brand → model → categories with compatible products (counts include out-of-stock products).
+    public function vehicleMenu(): array
+    {
+        $brands = [];
+        foreach ($this->rows('SELECT b.id AS brand_id, b.name AS brand_name, m.id AS model_id, m.name AS model_name'
+            . ' FROM vehicle_brands b LEFT JOIN vehicle_models m ON m.brand_id = b.id'
+            . ' ORDER BY b.name, b.id, m.name, m.id') as $row) {
+            $brand = (int)$row['brand_id'];
+            $brands[$brand] ??= ['id'=>$brand, 'name'=>(string)$row['brand_name'], 'count'=>0, 'models'=>[]];
+            if ($row['model_id'] !== null) {
+                $brands[$brand]['models'][(int)$row['model_id']] = ['id'=>(int)$row['model_id'], 'name'=>(string)$row['model_name'], 'count'=>0, 'categories'=>[]];
+            }
+        }
+        foreach ($this->rows('SELECT m.brand_id, COUNT(DISTINCT pvc.product_id) AS count FROM product_vehicle_compatibility pvc'
+            . ' INNER JOIN vehicle_models m ON m.id = pvc.vehicle_model_id GROUP BY m.brand_id') as $row) {
+            if (isset($brands[(int)$row['brand_id']])) $brands[(int)$row['brand_id']]['count'] = (int)$row['count'];
+        }
+        foreach ($this->rows('SELECT m.brand_id, pvc.vehicle_model_id AS model_id, c.id, c.name, COUNT(*) AS count'
+            . ' FROM product_vehicle_compatibility pvc INNER JOIN vehicle_models m ON m.id = pvc.vehicle_model_id'
+            . ' INNER JOIN products p ON p.id = pvc.product_id INNER JOIN categories c ON c.id = p.category_id'
+            . ' GROUP BY m.brand_id, pvc.vehicle_model_id, c.id, c.name ORDER BY c.name, c.id') as $row) {
+            [$brand, $model] = [(int)$row['brand_id'], (int)$row['model_id']];
+            if (!isset($brands[$brand]['models'][$model])) continue;
+            $brands[$brand]['models'][$model]['categories'][] = ['id'=>(int)$row['id'], 'name'=>(string)$row['name'], 'count'=>(int)$row['count']];
+            // One link per (product, model), so the sum is the number of products for the model.
+            $brands[$brand]['models'][$model]['count'] += (int)$row['count'];
+        }
+        foreach ($brands as &$brand) $brand['models'] = array_values($brand['models']);
+        unset($brand);
+        return array_values($brands);
+    }
+
     private const FROM = ' FROM products p INNER JOIN categories c ON c.id = p.category_id';
     private const SORTS = [
         'newest' => 'p.created_at DESC, p.id DESC',
@@ -27,9 +78,9 @@ final class StorefrontProduct
     private function conditions(array $filters): array
     {
         $parts = []; $types = ''; $values = [];
-        if (($filters['vehicle_year'] ?? '') !== '') {
-            $parts[] = 'EXISTS (SELECT 1 FROM product_vehicle_compatibility pvc WHERE pvc.product_id=p.id AND pvc.vehicle_year_id=?)';
-            $types .= 'i'; $values[] = (int)$filters['vehicle_year'];
+        $vehicle = $this->vehiclePredicate((int)($filters['vehicle_brand'] ?? 0), (int)($filters['vehicle_model'] ?? 0));
+        if ($vehicle) {
+            $parts[] = $vehicle[0]; $types .= 'i'; $values[] = $vehicle[1];
         }
         if ($filters['q'] !== '') {
             // Explicit ! escape also makes literal backslashes independent of SQL mode.
@@ -65,28 +116,44 @@ final class StorefrontProduct
         return $this->rows('SELECT id, name FROM categories ORDER BY name ASC, id ASC');
     }
 
-    public function vehicleChoices(int $brand, int $model, int $year): array
+    // Brand only: any model of the brand. Brand + model: that model (validated by Controller).
+    private function vehiclePredicate(int $brand, int $model): ?array
+    {
+        if ($model) return ['EXISTS (SELECT 1 FROM product_vehicle_compatibility pvc WHERE pvc.product_id=p.id AND pvc.vehicle_model_id=?)', $model];
+        if ($brand) return ['EXISTS (SELECT 1 FROM product_vehicle_compatibility pvc INNER JOIN vehicle_models vm ON vm.id=pvc.vehicle_model_id'
+            . ' WHERE pvc.product_id=p.id AND vm.brand_id=?)', $brand];
+        return null;
+    }
+
+    public function vehicleChoices(int $brand, int $model): array
     {
         $brands = $this->rows('SELECT id,name FROM vehicle_brands ORDER BY name,id');
-        $models = $years = [];
+        $models = [];
+        if ($model && !$brand) throw new \DomainException('Vui lòng chọn hãng xe trước khi chọn dòng xe.');
         if ($brand && !in_array($brand, array_column($brands, 'id'))) throw new \DomainException('Hãng xe không tồn tại.');
         if ($brand) $models = $this->rows('SELECT id,name FROM vehicle_models WHERE brand_id=? ORDER BY name,id', 'i', [$brand]);
         if ($model && !in_array($model, array_column($models, 'id'))) throw new \DomainException('Dòng xe không thuộc hãng đã chọn.');
-        if ($model) $years = $this->rows('SELECT id,year AS name FROM vehicle_years WHERE model_id=? ORDER BY year,id', 'i', [$model]);
-        if ($year && !in_array($year, array_column($years, 'id'))) throw new \DomainException('Đời xe không thuộc dòng đã chọn.');
-        return compact('brands', 'models', 'years', 'brand', 'model', 'year');
+        return compact('brands', 'models', 'brand', 'model');
+    }
+
+    // Categories with at least one product compatible with the brand/model, with product counts.
+    public function vehicleCategoryCounts(int $brand, int $model): array
+    {
+        $vehicle = $this->vehiclePredicate($brand, $model);
+        if (!$vehicle) return [];
+        return $this->rows('SELECT c.id, c.name, COUNT(*) AS count FROM products p INNER JOIN categories c ON c.id = p.category_id'
+            . ' WHERE ' . $vehicle[0] . ' GROUP BY c.id, c.name ORDER BY c.name ASC, c.id ASC', 'i', [$vehicle[1]]);
     }
 
     public function compatibleVehicles(int $productId): array
     {
         return $this->rows(
-            'SELECT b.id AS brand_id, b.name AS brand_name, m.id AS model_id, m.name AS model_name, y.id AS year_id, y.year
+            'SELECT b.id AS brand_id, b.name AS brand_name, m.id AS model_id, m.name AS model_name
              FROM product_vehicle_compatibility pvc
-             INNER JOIN vehicle_years y ON y.id = pvc.vehicle_year_id
-             INNER JOIN vehicle_models m ON m.id = y.model_id
+             INNER JOIN vehicle_models m ON m.id = pvc.vehicle_model_id
              INNER JOIN vehicle_brands b ON b.id = m.brand_id
              WHERE pvc.product_id = ?
-             ORDER BY b.name, b.id, m.name, m.id, y.year, y.id', 'i', [$productId]);
+             ORDER BY b.name, b.id, m.name, m.id', 'i', [$productId]);
     }
 
     public function priceBounds(): array

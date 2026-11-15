@@ -17,7 +17,7 @@ Dự án được xây dựng theo mô hình **MVC (Model - View - Controller)**
 - HTML5
 - CSS3
 - JavaScript
-- Bootstrap 5
+- Bootstrap 5.3.3 và Bootstrap Icons 1.11.3 (file local trong `scr/assets/vendor`, storefront chạy không cần internet)
 
 ### Backend
 
@@ -68,19 +68,19 @@ MVC
 
 ## Chức năng chính
 
-- Khách hàng: xem/tìm/lọc sản phẩm, **tìm phụ tùng theo xe** (hãng → dòng → đời), xem xe tương
+- Khách hàng: xem/tìm/lọc sản phẩm, **tìm phụ tùng theo xe** qua menu "Sản phẩm → Theo hãng xe → hãng → dòng → loại phụ tùng" (thanh "Đang lọc theo xe" + "Bỏ lọc xe"), xem xe tương
   thích ở trang chi tiết, giỏ hàng, đặt hàng, lịch sử đơn, hồ sơ, sổ địa chỉ, yêu thích, đánh giá,
   **chat trực tiếp với cửa hàng** (nút chat nổi, chỉ khách đã đăng nhập).
 - Quản trị: dashboard (doanh thu theo kỳ, top bán chạy, cảnh báo tồn kho), danh mục, sản phẩm
-  (gán xe tương thích), hãng/dòng/đời xe, khách hàng, đơn hàng, **tin nhắn khách hàng** (trả lời chat,
+  (gán xe tương thích theo dòng xe), hãng/dòng xe, khách hàng, đơn hàng, **tin nhắn khách hàng** (trả lời chat,
   badge chưa đọc) — xem [giai đoạn 24](docs/MVC-PHASE-24.md).
 
 ## Cài đặt database
 
 - Cài mới: tạo database rỗng (utf8mb4_general_ci) rồi import [docs/database-schema.sql](docs/database-schema.sql)
-  — 14 bảng (gồm hai bảng chat), chỉ cấu trúc, không dữ liệu.
+  — 13 bảng (gồm hai bảng chat), chỉ cấu trúc, không dữ liệu.
 - Database cũ: sao lưu rồi import một lần các file còn thiếu trong `docs/migrations`
-  (thứ tự 18, 19, 21.2, 23, 24). Chat cần `phase-24-chat.sql`; chưa import thì website vẫn chạy,
+  (thứ tự 18, 19, 21.2, 23, 24, 26). Giai đoạn 26 bỏ đời xe: xem [MVC-PHASE-26](docs/MVC-PHASE-26.md). Chat cần `phase-24-chat.sql`; chưa import thì website vẫn chạy,
   chức năng chat báo chưa khả dụng.
 - Chi tiết: [hướng dẫn XAMPP](docs/INSTALLATION-XAMPP.md), [kiến trúc](docs/ARCHITECTURE.md),
   [kiểm thử](docs/TESTING.md).

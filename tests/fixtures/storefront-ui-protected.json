@@ -7,8 +7,8 @@
         "scr/backend/Controllers/Admin/DashboardController.php": "2e4bd9a267ae8a640bcd9782b8a692abf4fbb178dc82293daf45b6da45c65efb",
         "scr/backend/Controllers/Admin/MessageController.php": "68411b81840eb4d9733e6178d704c5d27f199e862b91600ef95e8688c7d3b45b",
         "scr/backend/Controllers/Admin/OrderController.php": "51d5c547212e94efe9844790aba8ffb6f60149079dbda90116d7272e730cf1ad",
-        "scr/backend/Controllers/Admin/ProductController.php": "04eed22927cef8d30a60678e076b7f6b888915b635df1e5290c1a8ab36b9da71",
-        "scr/backend/Controllers/Admin/VehicleController.php": "0328fb0491c9468e95dba1dff97e493bd0f1c581a7ec1427184b63587326b3b9",
+        "scr/backend/Controllers/Admin/ProductController.php": "4002ffebc82b576e1558481cc66bd61ad7d02a98d1bbb998a1f4f98a1482ad2c",
+        "scr/backend/Controllers/Admin/VehicleController.php": "0562eef33b555819e413e2bfac712bff7883a2aff95e04ca9ba9c24f872e3577",
         "scr/backend/Controllers/Storefront/AddressController.php": "cec618757db12db25b7842f2dd348b844112b9c1743a12a6b7d18868135b8d97",
         "scr/backend/Controllers/Storefront/AuthController.php": "1b60a917ee4a28a0cba2e0d3435f985518cba3f5d61055392252ff5745c9a165",
         "scr/backend/Controllers/Storefront/CartController.php": "0412e8308e0605f9d6e9f720ad686c59ba7b9bfef49da3fdac676612bfed543a",
@@ -17,14 +17,13 @@
         "scr/backend/Controllers/Storefront/FavoriteController.php": "dd254dd509a59ea75050adf2272bc52f1e0d2cfa4e9f76da505a319c8c7c83b9",
         "scr/backend/Controllers/Storefront/HomeController.php": "08728025bbf54de95cd35f4bf0a3263a9dcc4b68d90a6cf9321c7559383e60a3",
         "scr/backend/Controllers/Storefront/OrderController.php": "e7ebfa4b16aa04edeaaafd168a5b9ca49ca8d9d0119853567148be419c99659e",
-        "scr/backend/Controllers/Storefront/ProductController.php": "c6e3c4a526751574259b34647b23674933959f2adee857f5f078bcabac481eba",
+        "scr/backend/Controllers/Storefront/ProductController.php": "d5b7075006af860f48b65973a0f317c140ac40bc4878f826900274bd4a9c2c83",
         "scr/backend/Controllers/Storefront/ProfileController.php": "258948dff9c1fd0a4b7f48e7768f374443dcde8331e54ee109922c1336a59b1d",
         "scr/backend/Controllers/Storefront/ReviewController.php": "4b06af0208cd9ac1b1b1d9ef80a2ef94f72d25e43199324ee2653f55af1b3e11",
-        "scr/backend/Controllers/Storefront/VehicleSelectorController.php": "aa0cca42e7edcc1a8d8bc719fb1e3ce3bf03fdbb00cbbf3bda09d7a39f7edcb5",
         "scr/backend/Core/AuthCsrf.php": "99b9ccbe9101ce5c17e46ba34be20a86c8ca4db63f33ec5705063b6a86e5bd58",
         "scr/backend/Core/CartCsrf.php": "9a5c54fda57336250fd8a93005d4ba2a88d66fe36e6763d6b25bdbbcab1c9963",
         "scr/backend/Core/OrderStatus.php": "6081f4e5908da4af8587d6b8b53217ec7dd0d592d76b947913e81eb8a0328bbe",
-        "scr/backend/Core/View.php": "5e5d4846bdaadac93cb924f4128dfba3b80a4d4317813d789515bd298035416b",
+        "scr/backend/Core/View.php": "b52fd5501458667f8568c47148a4c5822580942c38e9941e9cc1818a5c7b32bb",
         "scr/backend/Middleware/.gitkeep": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
         "scr/backend/Middleware/Authenticate.php": "1099bee26bfa6488fd9168800e699fa7cf6ba24371dc9ad67b6fd016a7a800b6",
         "scr/backend/Middleware/RequireRole.php": "d9d90d09f74b3aadaf47e9283e899af8a5259be755bc6e76fb92ed9af04cf627",
@@ -43,9 +42,9 @@
         "scr/backend/Models/Profile.php": "02384853a25dccc0958a3f5cd6c58862b3dc22b15c8632a4cdcde2a36dcc4770",
         "scr/backend/Models/ShippingAddress.php": "8b392d27dc4b57e054a1ccb3b73e57a164041f984faf2868de4fafd01386f7c0",
         "scr/backend/Models/StorefrontOrder.php": "8d357748c0fce5c11b405f0b9c1012b005d606e2f30cffd5f90c46ad24508d6b",
-        "scr/backend/Models/StorefrontProduct.php": "97288fd7d00ce076f1b45fcc31d677d5614517fe90172d255453ef32e495e98f",
+        "scr/backend/Models/StorefrontProduct.php": "38d66eff8cb918ef7b0dc567afcb2bebdde216b5e7c112d142cc0cdfa33dd9d2",
         "scr/backend/Models/UserAuth.php": "c0d2e185c2a2458bf81f97a364c064de0b9eb425bff5b10a5f55f8466bce57be",
-        "scr/backend/Models/Vehicle.php": "8b5c9a84002b0696d5b895358f7186a62652f21c003bd6b0b31d68564939de74",
+        "scr/backend/Models/Vehicle.php": "33f331290084350ea55f8840f677ee6038589cc51db06a21a17a3f2671682146",
         "scr/backend/Services/.gitkeep": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
         "scr/backend/Services/AuthService.php": "74357ec3049834f275d23da776890c8cbf2535cf0a199b231c900a16f44a38cd",
         "scr/backend/Services/CartService.php": "05b6274a6eed135fa3e81373eb9a61b652b1be04cb7b6e8cfd07de891625fd90",
@@ -160,7 +159,7 @@
         "scr/admin/assets/adminlte/js/types/sidebar-search.d.ts": "1a2b280524033fb9ad6c751265da512faaa345230e14fde929b7e78ecd4ddd46",
         "scr/admin/assets/adminlte/js/types/treeview.d.ts": "0c094a8703f49c7c216fc1d8ff9a79f415f5e71f66089b5329b51c8b5591f754",
         "scr/admin/assets/adminlte/js/types/util/index.d.ts": "20ea8670ea9d6073ab3f2322ade6c625bfc5cf4679664d5bb6316794fe07c336",
-        "scr/admin/assets/product-form.js": "71547c6c6e65e4830aac4d1d9552d1d16c0585097e43af42fa427907c1a0d976",
+        "scr/admin/assets/product-form.js": "dc8170f231fcfaa2b03ed8e97b717e38f3327d5df3b9b49e209a34ffdc3d9f05",
         "scr/admin/categories.php": "6c8720ac825564df7208430d65e93b9537e7769d2f41dda027ad40b850cb8f31",
         "scr/admin/category-form.php": "503c5d7098fbbc8d494a3d6d0e432e1dcfe81cd99b46c468190312c7544c9b24",
         "scr/admin/chat-messages.php": "fe4f1dd696ce53f70f0356c6d9accf5c2eb889a6cac4fc17775d6af46093dca8",
@@ -189,14 +188,14 @@
         "scr/frontend/Views/admin/messages/index.php": "b58a7d20309645090a02a409e296c91d9cf6fc1c8ec067a3905cf82ecc9f7f4a",
         "scr/frontend/Views/admin/orders/detail.php": "5939f13e257aef66e54b1be74ee0ded96b22f6bee721a2a65e0421f706659f6f",
         "scr/frontend/Views/admin/orders/index.php": "7a35f7926d53ec8374f402061273e643490aba2fefe71d218776c9d1a31e3d0b",
-        "scr/frontend/Views/admin/products/form.php": "f1f30116cb39968ddb336c0244777ea471eb3cae035c00ba57bbe02de3732284",
+        "scr/frontend/Views/admin/products/form.php": "ffb5c6dc4d4df5ff2773254bd03ded5354aa7da98c5efed4f99fd5150c6d1947",
         "scr/frontend/Views/admin/products/index.php": "c7a9bc9dd4053a48505f133a49a2e39a417fc0c3ab3d69185508f3f94e459a68",
-        "scr/frontend/Views/admin/vehicles/index.php": "3e2113036aa8751fb3027893032c6038d4faafc7998b165ef4f4a9ef6a07d58c"
+        "scr/frontend/Views/admin/vehicles/index.php": "460242c94c391641bac2a6bbdb2fc9ece5f7d371cf5e8ca4c7e3ecbedd3b4844"
     },
     "scr/frontend/includes/admin": {
         "scr/frontend/includes/admin/.gitkeep": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
-        "scr/frontend/includes/admin/footer.php": "07be0d561f029b8b7f1055e8ed136e7c230f2f1a6bd8939f1b13ebcd70fcb789",
-        "scr/frontend/includes/admin/header.php": "76a1d2afe1ec83535318e5386a16ca6b02d639dc2391206dd3aeb0b0c183682c",
+        "scr/frontend/includes/admin/footer.php": "6551727e9b63584caf429f8ba17f5c9eaa70734279552f636216fd6aba664a18",
+        "scr/frontend/includes/admin/header.php": "a20e844a367ecebcd1425452c19340e28ad418af06ab60d19e75a89e1679a425",
         "scr/frontend/includes/admin/pagination.php": "4addf9b9d30f04454bd13bac14299f419edf50deffac8fb86eb7c9cd22d9d131"
     },
     "scr/assets/images": {
@@ -249,7 +248,7 @@
         "scr/assets/js/chat-widget.js": "0ff5f79fcdf94b3df5bd5ef954d85cba50c20c06c76a6af5ed39e5216f5cf3b7",
         "scr/assets/js/checkout-address.js": "8815602500fd8d1f3bfa4122c8cfead5194c6c54a909f710af7f66ddaee75118",
         "scr/assets/js/main.js": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "scr/assets/js/vehicle-selector.js": "e567525b1dbb932d83ab2306c8a7667c347474d23bcbb05c7270a269876482e1"
+        "scr/assets/js/navbar-menu.js": "bf939c740d31945671c80bbd2b9732fae7894a950ac101c5de496c77cc127102"
     },
     "scr/pages": {
         "scr/pages/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -265,8 +264,7 @@
         "scr/pages/product-detail.php": "818c4ae2cbb0bbe7c7c0aaff3ed9ecc510f9eca4be180c7daf2814f0131474ba",
         "scr/pages/products.php": "181884180e7362d8061050c66f1fbf1828d4e031b78d35ad3b5db559e98fdb52",
         "scr/pages/profile.php": "c57c292310a7a4a9e3eba363b36f7aed5bae07dd0a0ea9127a8a1b5e0f2ff187",
-        "scr/pages/register.php": "7e4d693438aa79036508114b7955dc65d1693fe7658dcbf23bcff6d3473480c4",
-        "scr/pages/vehicle-options.php": "9f98eb2d7efe2af22bb137100e2aac736b8d65a4d392a1089ceac0546445c723"
+        "scr/pages/register.php": "7e4d693438aa79036508114b7955dc65d1693fe7658dcbf23bcff6d3473480c4"
     },
     "scr/actions": {
         "scr/actions/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

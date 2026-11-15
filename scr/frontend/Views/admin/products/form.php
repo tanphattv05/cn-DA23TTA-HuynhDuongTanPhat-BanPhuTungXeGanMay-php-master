@@ -36,31 +36,39 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 </div>
 <fieldset class="mb-3 border rounded p-3">
 <legend class="float-none w-auto fs-5 px-2">Xe tương thích</legend>
-<p class="text-muted">Mở hãng xe → dòng xe → chọn các đời xe tương thích (tối đa 500). Bỏ chọn tất cả để xóa liên kết.</p>
+<p class="text-muted" id="compatibility-help">Mở từng hãng xe và chọn các dòng xe tương thích. Tích "Chọn cả hãng" để gán mọi dòng xe hiện có của hãng (ô này được ưu tiên hơn từng dòng). Bỏ chọn tất cả để xóa liên kết.</p>
 <?php
 $vehicleTree = [];
 foreach ($vehicleOptions as $vehicle) {
     $vehicleTree[$vehicle['brand_id']]['name'] = $vehicle['brand_name'];
-    $vehicleTree[$vehicle['brand_id']]['models'][$vehicle['model_id']]['name'] = $vehicle['model_name'];
-    $vehicleTree[$vehicle['brand_id']]['models'][$vehicle['model_id']]['years'][] = $vehicle;
+    $vehicleTree[$vehicle['brand_id']]['models'][$vehicle['model_id']] = $vehicle['model_name'];
 }
+$selectedAll = array_map('strval', $data['compatibility_all'] ?? []);
 ?>
-<?php if (!$vehicleTree): ?><p>Chưa có đời xe. Vui lòng tạo hãng, dòng và đời xe trong mục quản lý xe.</p><?php endif; ?>
+<?php if (!$vehicleTree): ?><p>Chưa có dòng xe. Vui lòng tạo hãng và dòng xe trong mục quản lý xe.</p><?php endif; ?>
 <?php foreach ($vehicleTree as $brandId => $vehicleBrand): ?>
-<details class="border rounded p-2 mb-2" <?= !empty($data['compatibility'][$brandId]) ? 'open' : '' ?>>
-<summary class="fw-semibold"><?= product_escape($vehicleBrand['name']) ?></summary>
-<?php foreach ($vehicleBrand['models'] as $modelId => $vehicleModel): ?>
-<details class="ms-2 mt-2" <?= !empty($data['compatibility'][$brandId][$modelId]) ? 'open' : '' ?>>
-<summary><?= product_escape($vehicleModel['name']) ?></summary>
-<div class="d-flex flex-wrap gap-3 p-2">
-<?php foreach ($vehicleModel['years'] as $vehicle): ?>
+<?php
+$brandSelected = array_map('strval', $data['compatibility'][$brandId] ?? []);
+$brandAll = in_array((string)$brandId, $selectedAll, true);
+$brandFull = $brandAll || !array_diff(array_map('strval', array_keys($vehicleBrand['models'])), $brandSelected);
+?>
+<details class="border rounded p-2 mb-2 compatibility-brand" <?= $brandSelected || $brandAll ? 'open' : '' ?>>
+<summary class="fw-semibold"><?= product_escape($vehicleBrand['name']) ?> <span class="text-muted fw-normal compatibility-count">(<?= $brandAll ? count($vehicleBrand['models']) : count(array_intersect($brandSelected, array_map('strval', array_keys($vehicleBrand['models'])))) ?>/<?= count($vehicleBrand['models']) ?>)</span></summary>
+<fieldset class="p-2">
+<legend class="visually-hidden">Dòng xe <?= product_escape($vehicleBrand['name']) ?></legend>
+<label class="form-check mb-2">
+<input class="form-check-input compatibility-all" type="checkbox" name="compatibility_all[]" value="<?= (int)$brandId ?>" <?= $brandAll || ($brandSelected && $brandFull) ? 'checked' : '' ?>>
+<span class="form-check-label fw-semibold">Chọn cả hãng <?= product_escape($vehicleBrand['name']) ?></span>
+</label>
+<div class="d-flex flex-wrap gap-3">
+<?php foreach ($vehicleBrand['models'] as $modelId => $modelName): ?>
 <label class="form-check mb-0">
-<input class="form-check-input" type="checkbox" name="compatibility[<?= (int)$brandId ?>][<?= (int)$modelId ?>][]" value="<?= (int)$vehicle['year_id'] ?>" <?= in_array((string)$vehicle['year_id'], $data['compatibility'][$brandId][$modelId] ?? [], true) ? 'checked' : '' ?>>
-<span class="form-check-label"><?= product_escape($vehicleBrand['name'] . ' / ' . $vehicleModel['name'] . ' / ' . $vehicle['year']) ?></span>
+<input class="form-check-input compatibility-model" type="checkbox" name="compatibility[<?= (int)$brandId ?>][]" value="<?= (int)$modelId ?>" <?= $brandAll || in_array((string)$modelId, $brandSelected, true) ? 'checked' : '' ?>>
+<span class="form-check-label"><?= product_escape($vehicleBrand['name'] . ' ' . $modelName) ?></span>
 </label>
 <?php endforeach; ?>
-</div></details>
-<?php endforeach; ?>
+</div>
+</fieldset>
 </details>
 <?php endforeach; ?>
 </fieldset>

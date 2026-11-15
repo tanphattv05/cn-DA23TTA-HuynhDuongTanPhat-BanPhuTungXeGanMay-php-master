@@ -124,27 +124,16 @@ CREATE TABLE `vehicle_models` (
   CONSTRAINT `fk_vehicle_models_brand` FOREIGN KEY (`brand_id`) REFERENCES `vehicle_brands` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE `vehicle_years` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `model_id` int(11) NOT NULL,
-  `year` smallint(5) unsigned NOT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_vehicle_years_model_year` (`model_id`,`year`),
-  KEY `idx_vehicle_years_model` (`model_id`),
-  CONSTRAINT `fk_vehicle_years_model` FOREIGN KEY (`model_id`) REFERENCES `vehicle_models` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
 CREATE TABLE `product_vehicle_compatibility` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `product_id` int(11) NOT NULL,
-  `vehicle_year_id` int(11) NOT NULL,
+  `vehicle_model_id` int(11) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_product_vehicle_year` (`product_id`,`vehicle_year_id`),
-  KEY `idx_product_vehicle_year_vehicle` (`vehicle_year_id`),
-  CONSTRAINT `fk_product_vehicle_compatibility_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT `fk_product_vehicle_compatibility_year` FOREIGN KEY (`vehicle_year_id`) REFERENCES `vehicle_years` (`id`) ON UPDATE CASCADE
+  UNIQUE KEY `uq_product_vehicle_model` (`product_id`,`vehicle_model_id`),
+  KEY `idx_product_vehicle_model_model` (`vehicle_model_id`),
+  CONSTRAINT `fk_pvc_model_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_pvc_model_vehicle_model` FOREIGN KEY (`vehicle_model_id`) REFERENCES `vehicle_models` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `chat_conversations` (

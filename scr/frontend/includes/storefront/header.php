@@ -17,15 +17,15 @@ $storefrontCssVersion = is_file($storefrontCssFile) ? hash_file('sha256', $store
 
     <title>MotoParts - Phụ tùng xe gắn máy</title>
 
-    <!-- Bootstrap CSS -->
+    <!-- Bootstrap CSS 5.3.3 (local copy, works offline) -->
     <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        href="/cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/assets/vendor/bootstrap-5.3.3/css/bootstrap.min.css"
         rel="stylesheet">
 
-    <!-- Bootstrap Icons -->
+    <!-- Bootstrap Icons 1.11.3 (local copy) -->
     <link
         rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+        href="/cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/assets/vendor/bootstrap-icons-1.11.3/font/bootstrap-icons.min.css">
 
     <!-- CSS của website -->
     <link

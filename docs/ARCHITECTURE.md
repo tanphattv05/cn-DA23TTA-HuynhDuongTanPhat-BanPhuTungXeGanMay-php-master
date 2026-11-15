@@ -1,7 +1,7 @@
 # Kiến trúc MotoParts
 
 Tài liệu hiện hành sau giai đoạn 14, xác minh ngày 05/10/2026; bổ sung dữ liệu đến giai
-đoạn 24B ngày 14/11/2026. Nhật ký MVC-PHASE-1 đến 13 mô tả trạng thái lịch sử; không dùng
+đoạn 25 ngày 14/11/2026. Nhật ký MVC-PHASE-1 đến 13 mô tả trạng thái lịch sử; không dùng
 đường dẫn cũ trong đó để triển khai mới.
 
 ## Một ứng dụng, hai vùng trách nhiệm
@@ -22,8 +22,8 @@ bản triển khai dự phòng. Tên template do code chọn, được kiểm tr
 | Thành phần | Vai trò |
 |---|---|
 | scr/index.php, pages, actions, admin | Entrypoint mỏng: guard, bootstrap, gọi action |
-| Controllers/Storefront | Sản phẩm (lọc theo xe), bộ chọn xe JSON, auth, cart, checkout, lịch sử đơn, hồ sơ, địa chỉ, yêu thích, đánh giá, chat JSON, trang chủ |
-| Controllers/Admin | Dashboard, danh mục, sản phẩm (gán xe tương thích), hãng/dòng/đời xe, khách hàng, đơn hàng, tin nhắn |
+| Controllers/Storefront | Sản phẩm (lọc theo hãng hoặc hãng + dòng xe + loại phụ tùng; dữ liệu menu "Sản phẩm" nhiều tầng qua View; từ 26.1 lọc theo xe chỉ qua URL/menu, không còn khung chọn xe và API JSON), auth, cart, checkout, lịch sử đơn, hồ sơ, địa chỉ, yêu thích, đánh giá, chat JSON, trang chủ |
+| Controllers/Admin | Dashboard, danh mục, sản phẩm (gán xe tương thích theo dòng, "chọn cả hãng"), hãng/dòng xe, khách hàng, đơn hàng, tin nhắn |
 | Models | Prepared statements, dữ liệu và thao tác transaction/lock |
 | Services | Validation nghiệp vụ auth/cart/checkout; không render HTML |
 | Middleware | Xác thực session với DB, yêu cầu đăng nhập và role Admin |
@@ -46,14 +46,16 @@ session cho hiển thị, quyền thật được kiểm tra ở middleware trư
 - Schema không lưu snapshot tên/ảnh: hiển thị tên/ảnh hiện tại hoặc nhãn thay thế nếu thiếu.
 - favorites, product_reviews: UNIQUE(user_id, product_id), cascade theo user/product; rating 1–5.
 - shipping_addresses: thuộc user, tối đa một địa chỉ mặc định nhờ generated column + UNIQUE.
-- vehicle_brands → vehicle_models → vehicle_years (UNIQUE theo phạm vi cha, RESTRICT khi xóa);
-  product_vehicle_compatibility nối sản phẩm với đời xe, UNIQUE cặp, cascade khi xóa sản phẩm.
+- vehicle_brands → vehicle_models (UNIQUE theo phạm vi cha, RESTRICT khi xóa); từ giai đoạn 26 không
+  còn đời xe. product_vehicle_compatibility nối sản phẩm với dòng xe (product_id, vehicle_model_id),
+  UNIQUE cặp, cascade khi xóa sản phẩm, RESTRICT khi xóa dòng xe đang được gán (Admin báo số sản phẩm).
+  Lọc chỉ theo hãng = mọi dòng của hãng; tham số vehicle_year của link cũ bị bỏ qua.
   products.brand là thương hiệu phụ tùng, không phải hãng xe.
 - chat_conversations: đúng một cuộc trò chuyện mỗi customer (UNIQUE user_id, cascade), con trỏ
   đã đọc hai phía; chat_messages: sender_role customer/admin, sender_id SET NULL khi xóa user,
   body ≤ 1000 ký tự. Ghi tin trong transaction có khóa và rate limit trong DB (giai đoạn 24).
 
-Chi tiết schema: [database-schema.sql](database-schema.sql) (14 bảng, gồm hai bảng chat từ giai đoạn
+Chi tiết schema: [database-schema.sql](database-schema.sql) (13 bảng sau giai đoạn 26, gồm hai bảng chat từ giai đoạn
 24B), chỉ dùng để cài DB trống; DB đang dùng cập nhật bằng các file trong docs/migrations.
 
 ## Session và giao dịch

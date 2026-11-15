@@ -23,8 +23,8 @@ includes cũ, không bản website thứ hai. Namespace MotoParts\App vẫn gi�
 
 ## Database và cài đặt
 
-[Schema-only](database-schema.sql) có 14 bảng (5 bảng gốc + favorites, product_reviews,
-shipping_addresses, 4 bảng xe và 2 bảng chat của giai đoạn 18, 19, 21.2, 23, 24), chỉ DDL, không INSERT/credential/Admin
+[Schema-only](database-schema.sql) có 13 bảng (5 bảng gốc + favorites, product_reviews,
+shipping_addresses, 3 bảng xe và 2 bảng chat của giai đoạn 18, 19, 21.2, 23, 24, 26), chỉ DDL, không INSERT/credential/Admin
 mẫu. DB đang dùng từ trước chỉ import thêm các file trong docs/migrations, không import lại schema. Harness đối chiếu SHOW CREATE TABLE, import DB tạm ngẫu nhiên và xóa đúng DB
 tạm trong finally. DB thật chỉ được đọc metadata, không ghi dữ liệu.
 
@@ -81,7 +81,7 @@ nên muốn build lại cần dùng repository phát triển, không phải bả
 Checklist trên máy/XAMPP thử riêng:
 
 1. Kiểm SHA256; giải nén đúng tên thư mục dưới htdocs, không đè website đang dùng.
-2. Tạo DB rỗng và import schema; xác nhận 14 bảng rỗng, không Admin có sẵn.
+2. Tạo DB rỗng và import schema; xác nhận 13 bảng rỗng, không Admin có sẵn.
 3. Tạo database.php từ mẫu và cấu hình tài khoản DB riêng; bật Apache/MySQL.
 4. Mở storefront và Admin theo README; kiểm CSS/JS, navbar, mobile, trang trống.
 5. Đăng ký tài khoản, tạo quyền Admin an toàn; thử customer bị chặn Admin.

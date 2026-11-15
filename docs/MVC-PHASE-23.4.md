@@ -44,3 +44,6 @@ chưa có dòng. Kết quả chung với 23.5 ở [TESTING.md](TESTING.md).
 3. Tải lại trang có tham số xe trong URL: ba ô chọn được khôi phục đúng.
 4. Sửa tay URL thành ID không hợp lệ: bộ chọn báo chọn lại.
 5. Kiểm tra trên mobile: ba ô xếp dọc, nút bấm không tràn.
+
+Cập nhật giai đoạn 25: bộ chọn có thêm bước 4 Loại phụ tùng, là form GET do server hiển thị sẵn
+(dùng được khi không có JavaScript) — xem [giai đoạn 25](MVC-PHASE-25.md).

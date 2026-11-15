@@ -19,8 +19,9 @@
 </div>
 <!-- Kết thúc app-wrapper -->
 
+<!-- Bootstrap 5.3.8 bundle (local copy, works offline) -->
 <script
-    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js">
+    src="<?= $baseUrl ?>/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js">
 </script>
 
 <script src="<?= $assetUrl ?>/js/adminlte.js"></script>

@@ -22,7 +22,7 @@ final class VehicleController
     {
         $kind=product_text($_GET,'type') ?: 'brands';
         if (!isset(Vehicle::TYPES[$kind])) { http_response_code(404); exit('Không tìm thấy loại dữ liệu.'); }
-        $labels=['brands'=>'Hãng xe','models'=>'Dòng xe','years'=>'Đời xe']; $pageTitle='Quản lý '.$labels[$kind];
+        $labels=['brands'=>'Hãng xe','models'=>'Dòng xe']; $pageTitle='Quản lý '.$labels[$kind];
         $message=$_SESSION['vehicle_message']??'';unset($_SESSION['vehicle_message']);
         $data=['id'=>'','value'=>'','parent'=>''];$error='';$options=[];$listing=['rows'=>[],'total'=>0,'page'=>1,'pages'=>1];
         $q=mb_substr(product_text($_GET,'q'),0,100,'UTF-8'); $parent=$this->id($_GET['parent']??null)??0; $page=$this->id($_GET['page']??null)??1;
@@ -36,8 +36,8 @@ final class VehicleController
         } catch (\Throwable $e) {http_response_code(503);$error='Không thể tải dữ liệu xe. Vui lòng thử lại sau.';}
         $old=$_SESSION['vehicle_old']??null;unset($_SESSION['vehicle_old']);
         if ($old && $old['kind']===$kind && !$error) $data=$old['data'];
-        $csrfToken=$_SESSION['csrf_token']; $maxYear=(int)date('Y')+1;
-        View::admin('admin/vehicles/index',compact('kind','labels','pageTitle','message','data','error','options','listing','q','parent','csrfToken','maxYear'));
+        $csrfToken=$_SESSION['csrf_token'];
+        View::admin('admin/vehicles/index',compact('kind','labels','pageTitle','message','data','error','options','listing','q','parent','csrfToken'));
     }
     public function save(): void
     {
@@ -56,15 +56,13 @@ final class VehicleController
             if ($operation==='save') {
                 if (!mb_check_encoding($value,'UTF-8')) throw new \DomainException('Dữ liệu không hợp lệ.');
                 $_SESSION['vehicle_old']=['kind'=>$kind,'data'=>['id'=>$id??'','value'=>mb_substr($value,0,101,'UTF-8'),'parent'=>$parent]];
-                if ($kind==='years') {
-                    if (!preg_match('/\A[0-9]{4}\z/',$value)||(int)$value<1900||(int)$value>(int)date('Y')+1) throw new \DomainException('Năm phải từ 1900 đến năm hiện tại + 1.');
-                } elseif ($value===''||mb_strlen($value,'UTF-8')>100) throw new \DomainException('Tên bắt buộc, tối đa 100 ký tự.');
-                if ($kind!=='brands'&&!$parent) throw new \DomainException('Vui lòng chọn hãng hoặc dòng xe hợp lệ.');
+                if ($value===''||mb_strlen($value,'UTF-8')>100) throw new \DomainException('Tên bắt buộc, tối đa 100 ký tự.');
+                if ($kind==='models'&&!$parent) throw new \DomainException('Vui lòng chọn hãng xe hợp lệ.');
             }
             $this->model->write($kind,$id,$value,$parent,$operation==='delete');
             unset($_SESSION['vehicle_old']); $_SESSION['vehicle_message']='Đã lưu thay đổi thành công.';
         } catch (\DomainException $e) {$_SESSION['vehicle_message']=$e->getMessage();}
-        catch (\mysqli_sql_exception $e) {$_SESSION['vehicle_message']=match($e->getCode()){1062=>'Tên hoặc năm đã tồn tại.',1451=>'Không thể xóa dữ liệu đang được sử dụng hoặc có quan hệ phụ thuộc.',1452=>'Hãng hoặc dòng xe không tồn tại.',default=>'Không thể lưu dữ liệu. Vui lòng thử lại sau.'};}
+        catch (\mysqli_sql_exception $e) {$_SESSION['vehicle_message']=match($e->getCode()){1062=>'Tên đã tồn tại.',1451=>'Không thể xóa dữ liệu đang được sử dụng hoặc có quan hệ phụ thuộc.',1452=>'Hãng xe không tồn tại.',default=>'Không thể lưu dữ liệu. Vui lòng thử lại sau.'};}
         catch (\Throwable $e) {$_SESSION['vehicle_message']='Không thể lưu dữ liệu. Vui lòng thử lại sau.';}
         product_redirect('vehicles.php?type='.$kind);
     }

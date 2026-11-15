@@ -47,8 +47,12 @@ final class View
         }
         extract($variables, EXTR_SKIP);
         $includesDirectory = dirname(__DIR__, 2) . '/frontend/includes/storefront';
-        // Catalog already supplies categories; other pages need no category query.
-        $navbarCategories = $template === 'storefront/products/index' ? ($categories ?? []) : [];
+        // Navbar "Sản phẩm" menu data (no SQL in the navbar). The catalog supplies its
+        // (vehicle-enriched) categories; an empty list there means the catalog DB failed.
+        $onCatalog = $template === 'storefront/products/index';
+        [$navbarCategories, $navbarVehicles] = $onCatalog && empty($categories)
+            ? [[], []]
+            : \MotoParts\App\Models\StorefrontProduct::navbarMenu($onCatalog ? $categories : null);
         require $includesDirectory . '/header.php';
         require $includesDirectory . '/navbar.php';
         require $file;

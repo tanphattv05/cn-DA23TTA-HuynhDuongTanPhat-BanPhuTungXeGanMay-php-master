@@ -62,6 +62,7 @@ final class ProductController
         $data = array_fill_keys(['name', 'category_id', 'price', 'brand', 'stock', 'description', 'image'], '');
         $data['stock'] = '0';
         $data['compatibility'] = [];
+        $data['compatibility_all'] = [];
         try {
             if ($id) {
                 $data = $this->products->find($id);
@@ -71,6 +72,7 @@ final class ProductController
             $vehicles = new Vehicle($this->connection);
             $vehicleOptions = $vehicles->compatibilityOptions();
             $data['compatibility'] = $id ? $vehicles->compatibility($id) : [];
+            $data['compatibility_all'] = [];
         } catch (\Throwable $e) {
             http_response_code(503);
             exit('Không thể tải dữ liệu sản phẩm. Vui lòng thử lại sau.');
@@ -99,8 +101,9 @@ final class ProductController
         $destination = 'product-form.php' . ($id ? '?id=' . $id : '');
         [$data, $errors] = product_validate($_POST);
         $data['compatibility'] = [];
+        $data['compatibility_all'] = [];
         try {
-            $data['compatibility'] = $this->validateCompatibility($_POST['compatibility'] ?? []);
+            [$data['compatibility'], $data['compatibility_all']] = $this->validateCompatibility($_POST['compatibility'] ?? [], $_POST['compatibility_all'] ?? []);
         } catch (\RuntimeException $e) { $errors[] = $e->getMessage(); }
         if ($idInput !== '' && !$id) $errors[] = 'Mã sản phẩm không hợp lệ.';
         if (!isset($_POST['csrf_token']) || !is_string($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
@@ -127,7 +130,7 @@ final class ProductController
                         $this->products->create($data, $image);
                     }
                     $productId = $id ?: (int)$this->connection->insert_id;
-                    (new Vehicle($this->connection))->replaceCompatibility($productId, $data['compatibility']);
+                    (new Vehicle($this->connection))->replaceCompatibility($productId, $data['compatibility'], $data['compatibility_all']);
                     $this->connection->commit();
                     $transaction = false;
                     $_SESSION['product_success'] = $id ? 'Đã cập nhật sản phẩm.' : 'Đã thêm sản phẩm.';
@@ -151,21 +154,25 @@ final class ProductController
         product_redirect($destination);
     }
 
-    private function validateCompatibility($input): array
+    // Shape: compatibility[brand][] = model, compatibility_all[] = brand ("Chọn cả hãng").
+    // Ownership (model belongs to brand) is checked by the Model under locks.
+    private function validateCompatibility($input, $allInput): array
     {
         $validId = static fn($id) => (is_string($id) || is_int($id)) && preg_match('/^[1-9][0-9]*$/D', (string)$id) && (float)$id <= 2147483647;
         $error = 'Danh sách xe tương thích không hợp lệ.';
-        if (!is_array($input)) throw new \RuntimeException($error);
-        $count = 0;
+        if (!is_array($input) || !is_array($allInput)) throw new \RuntimeException($error);
+        $count = 0; $selected = []; $all = [];
         foreach ($input as $brand => $models) {
             if (!$validId($brand) || !is_array($models)) throw new \RuntimeException($error);
-            foreach ($models as $model => $years) {
-                if (!$validId($model) || !is_array($years)) throw new \RuntimeException($error);
-                foreach ($years as $year) {
-                    if (!$validId($year) || ++$count > 500) throw new \RuntimeException($error);
-                }
+            foreach ($models as $model) {
+                if (!$validId($model) || ++$count > 500) throw new \RuntimeException($error);
+                $selected[(string)$brand][] = (string)$model;
             }
         }
-        return $input;
+        foreach ($allInput as $brand) {
+            if (!$validId($brand) || ++$count > 500) throw new \RuntimeException($error);
+            $all[] = (string)$brand;
+        }
+        return [$selected, array_values(array_unique($all))];
     }
 }

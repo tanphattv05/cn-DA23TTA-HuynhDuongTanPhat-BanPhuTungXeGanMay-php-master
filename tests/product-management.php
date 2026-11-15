@@ -39,7 +39,7 @@ try {
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
     // Product form reads vehicle compatibility since phase 23.3; copy those tables in FK order.
-    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'vehicle_years', 'product_vehicle_compatibility'] as $table) {
+    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'product_vehicle_compatibility'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
@@ -49,6 +49,13 @@ try {
     mkdir($app, 0777, true);
     mkdir($app . '/assets/css', 0777, true);
     copy($root . '/scr/assets/css/style.css', $app . '/assets/css/style.css');
+    // Bootstrap/Icons are local since phase 25.2; browser checks load them from the isolated copy.
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/scr/assets/vendor', FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $vendorItem) {
+        $vendorTarget = $app . '/assets/vendor/' . substr($vendorItem->getPathname(), strlen($root . '/scr/assets/vendor/'));
+        if ($vendorItem->isDir()) { if (!is_dir($vendorTarget)) mkdir($vendorTarget, 0777, true); continue; }
+        if (!is_dir(dirname($vendorTarget))) mkdir(dirname($vendorTarget), 0777, true);
+        copy($vendorItem->getPathname(), $vendorTarget);
+    }
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/scr', FilesystemIterator::SKIP_DOTS));
     foreach ($iterator as $file) {
         if ($file->getExtension() !== 'php' || str_contains($file->getPathname(), 'adminlte')) continue;
@@ -150,6 +157,14 @@ try {
     foreach (['products.php','product-form.php','product-form.php?id=1'] as $path) {
         $html = request('admin/' . $path)[1];
         check(substr_count($html,'class="nav-link active"') === 1, 'Exactly one active sidebar: ' . $path);
+    }
+    // Phase 25.2: Admin pages use the local Bootstrap 5.3.8 bundle; no CDN or other external asset.
+    foreach (['index.php','products.php','product-form.php','categories.php','category-form.php','customers.php','orders.php','vehicles.php','messages.php'] as $path) {
+        [$adminStatus, $html] = request('admin/' . $path);
+        preg_match_all('~<(?:link|script)\b[^>]*\b(?:href|src)="([^"]+)"~i', $html, $adminAssets);
+        $adminExternal = array_filter($adminAssets[1], static fn($ref) => preg_match('~^(?:https?:)?//~i', $ref));
+        check(in_array($adminStatus, [200, 503], true) && !$adminExternal && !str_contains($html, 'cdn.jsdelivr.net')
+            && str_contains($html, '/scr/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js'), 'Admin uses local Bootstrap, no CDN: ' . $path);
     }
     check(request('admin/product-form.php?id=99999')[0] === 404, 'Missing product form denied');
     foreach (['0','9999999999.99'] as $price) {

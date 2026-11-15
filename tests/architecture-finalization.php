@@ -26,10 +26,10 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app.'/fro
 $schemaSql = file_get_contents($root . '/docs/database-schema.sql');
 $schemaBody = preg_replace('/^--[^\r\n]*(?:\r?\n|$)/m', '', $schemaSql);
 // Five core tables plus migrations 18, 19, 21.2, 23 and 24, in foreign-key order.
-$schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','vehicle_years','product_vehicle_compatibility','chat_conversations','chat_messages'];
+$schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','product_vehicle_compatibility','chat_conversations','chat_messages'];
 preg_match_all('/CREATE TABLE `(' . implode('|', $schemaTables) . ')` \([\s\S]*?\) ENGINE=InnoDB[^;]*;/',$schemaBody,$schemaParts,PREG_SET_ORDER);
 $schemaOrder = array_column($schemaParts, 1);
-check($schemaOrder === $schemaTables, 'Schema has only fourteen dependency-ordered tables');
+check($schemaOrder === $schemaTables, 'Schema has only thirteen dependency-ordered tables');
 $schemaRemainder = $schemaBody;
 foreach ($schemaParts as $part) $schemaRemainder = str_replace($part[0], '', $schemaRemainder);
 check(trim($schemaRemainder) === '', 'Schema has no data, extra statements or credentials');

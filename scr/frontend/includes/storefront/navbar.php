@@ -65,10 +65,89 @@ if (!empty($_SESSION['cart'])) {
                     Trang chủ
                 </a>
 
-                <a class="nav-link<?= $activeNav('products') ?>"
-                   href="<?= $baseUrl ?>/pages/products.php">
-                    Sản phẩm
-                </a>
+                <?php
+                // "Sản phẩm" menu: categories and the vehicle tree come from View::storefront (no SQL here).
+                $navOnCatalog = $currentPage === 'products.php';
+                $navVehicle = $navOnCatalog && !empty($vehicleFilter['all_url']) ? $vehicleFilter : null;
+                $navCategory = $navOnCatalog ? (string) ($filters['category'] ?? '') : null;
+                $navCategories = is_array($navbarCategories ?? null) ? $navbarCategories : [];
+                $navVehicles = $navCategories && is_array($navbarVehicles ?? null) ? $navbarVehicles : [];
+                $navBrand = $navVehicle ? (string) ($filters['vehicle_brand'] ?? '') : '';
+                $navModel = $navVehicle ? (string) ($filters['vehicle_model'] ?? '') : '';
+                $navCurrent = static fn(bool $current): string => $current ? ' active" aria-current="page' : '';
+                // The vehicle tree only highlights; aria-current stays on the single "Theo loại phụ tùng" link.
+                $navMark = static fn(bool $current): string => $current ? ' active' : '';
+                $navEscape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $navUrl = static fn(array $query): string => $baseUrl . '/pages/products.php?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+                $navToggle = static fn(string $id, string $href, string $label, string $extra = ''): string =>
+                    '<a class="dropdown-item navbar-submenu-toggle' . $extra . '" id="' . $id . '-toggle" href="' . $navEscape($href) . '"'
+                    . ' aria-haspopup="true" aria-expanded="false" aria-controls="' . $id . '">' . $label . '</a>';
+                ?>
+                <div class="nav-item dropdown navbar-products">
+                    <a class="nav-link dropdown-toggle<?= in_array($currentPage, $navGroups['products'], true) ? ' active' : '' ?>"
+                       id="navbar-products-toggle" href="<?= $baseUrl ?>/pages/products.php" role="button"
+                       data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-controls="navbar-products-menu">Sản phẩm</a>
+                    <ul class="dropdown-menu navbar-products-menu" id="navbar-products-menu" aria-labelledby="navbar-products-toggle" data-bs-theme="light">
+                        <li><a id="category-all-products" class="dropdown-item<?= $navCurrent($navCategory === '' && !$navVehicle) ?>" href="<?= $baseUrl ?>/pages/products.php">Tất cả sản phẩm</a></li>
+                        <?php if ($navVehicles): ?>
+                        <li class="navbar-submenu">
+                            <?= $navToggle('navbar-sub-vehicles', $baseUrl . '/pages/products.php', 'Theo hãng xe', $navVehicle ? ' navbar-submenu-current' : '') ?>
+                            <ul class="navbar-submenu-menu" id="navbar-sub-vehicles" aria-labelledby="navbar-sub-vehicles-toggle">
+                                <?php foreach ($navVehicles as $navBrandItem): ?>
+                                <?php $navBrandId = (int) $navBrandItem['id']; $navBrandUrl = $navUrl(['vehicle_brand' => $navBrandId]); $navBrandName = $navEscape($navBrandItem['name']); ?>
+                                <li class="navbar-submenu">
+                                    <?= $navToggle('navbar-sub-brand-' . $navBrandId, $navBrandUrl, $navBrandName, $navBrand === (string) $navBrandId ? ' navbar-submenu-current' : '') ?>
+                                    <ul class="navbar-submenu-menu" id="navbar-sub-brand-<?= $navBrandId ?>" aria-labelledby="navbar-sub-brand-<?= $navBrandId ?>-toggle">
+                                        <li><a class="dropdown-item<?= $navMark($navBrand === (string) $navBrandId && $navModel === '' && $navCategory === '') ?>" href="<?= $navEscape($navBrandUrl) ?>">Tất cả phụ tùng <?= $navBrandName ?> <span class="navbar-category-count">(<?= (int) $navBrandItem['count'] ?>)</span></a></li>
+                                        <?php if ($navBrandItem['models']): ?><li><hr class="dropdown-divider"></li><?php endif; ?>
+                                        <?php foreach ($navBrandItem['models'] as $navModelItem): ?>
+                                        <?php $navModelId = (int) $navModelItem['id']; $navModelQuery = ['vehicle_brand' => $navBrandId, 'vehicle_model' => $navModelId]; $navModelName = $navEscape($navModelItem['name']); $navModelActive = $navBrand === (string) $navBrandId && $navModel === (string) $navModelId; ?>
+                                        <li class="navbar-submenu">
+                                            <?= $navToggle('navbar-sub-model-' . $navModelId, $navUrl($navModelQuery), $navModelName, $navModelActive ? ' navbar-submenu-current' : '') ?>
+                                            <ul class="navbar-submenu-menu navbar-submenu-leaf" id="navbar-sub-model-<?= $navModelId ?>" aria-labelledby="navbar-sub-model-<?= $navModelId ?>-toggle">
+                                                <li><a class="dropdown-item<?= $navMark($navModelActive && $navCategory === '') ?>" href="<?= $navEscape($navUrl($navModelQuery)) ?>">Tất cả phụ tùng <?= $navModelName ?> <span class="navbar-category-count">(<?= (int) $navModelItem['count'] ?>)</span></a></li>
+                                                <?php if (!$navModelItem['categories']): ?>
+                                                <li><span class="dropdown-item disabled navbar-category-empty" aria-disabled="true">Chưa có phụ tùng tương thích</span></li>
+                                                <?php endif; ?>
+                                                <?php foreach ($navModelItem['categories'] as $navModelCategory): ?>
+                                                <li><a class="dropdown-item<?= $navMark($navModelActive && $navCategory === (string) $navModelCategory['id']) ?>" href="<?= $navEscape($navUrl($navModelQuery + ['category' => (int) $navModelCategory['id']])) ?>"><?= $navEscape($navModelCategory['name']) ?> <span class="navbar-category-count">(<?= (int) $navModelCategory['count'] ?>)</span></a></li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </li>
+                        <?php endif; ?>
+                        <?php if ($navCategories): ?>
+                        <li class="navbar-submenu">
+                            <?= $navToggle('navbar-sub-categories', $baseUrl . '/pages/products.php', 'Theo loại phụ tùng', $navCategory !== null && $navCategory !== '' ? ' navbar-submenu-current' : '') ?>
+                            <ul class="navbar-submenu-menu navbar-submenu-leaf" id="navbar-sub-categories" aria-labelledby="navbar-sub-categories-toggle">
+                        <?php if ($navVehicle): ?>
+                        <li><a id="category-all-vehicle" class="dropdown-item<?= $navCurrent($navCategory === '') ?>" href="<?= $baseUrl ?>/pages/<?= htmlspecialchars($navVehicle['all_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Tất cả phụ tùng <?= $navEscape($navVehicle['label']) ?> <span class="navbar-category-count">(<?= (int) $navVehicle['all_count'] ?>)</span></a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <?php endif; ?>
+                        <?php foreach ($navCategories as $navItem): ?>
+                        <?php $navName = htmlspecialchars((string) $navItem['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); $navActive = $navCategory === (string) $navItem['id']; ?>
+                        <?php if ($navVehicle && isset($navItem['vehicle_url'])): ?>
+                        <?php $navCount = (int) $navItem['vehicle_count']; ?>
+                        <?php if ($navCount === 0 && !$navActive): ?>
+                        <li><span class="dropdown-item disabled navbar-category-empty" aria-disabled="true"><?= $navName ?> <span class="navbar-category-count" aria-hidden="true">(0)</span><span class="visually-hidden">, 0 sản phẩm phù hợp</span></span></li>
+                        <?php else: ?>
+                        <li><a class="dropdown-item<?= $navCount === 0 ? ' navbar-category-empty' : '' ?><?= $navCurrent($navActive) ?>" href="<?= $baseUrl ?>/pages/<?= htmlspecialchars($navItem['vehicle_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><?= $navName ?> <span class="navbar-category-count">(<?= $navCount ?>)</span></a></li>
+                        <?php endif; ?>
+                        <?php else: ?>
+                        <li><a class="dropdown-item<?= $navCurrent($navActive) ?>" href="<?= $baseUrl ?>/pages/products.php?category=<?= (int) $navItem['id'] ?>"><?= $navName ?></a></li>
+                        <?php endif; ?>
+                        <?php endforeach; ?>
+                            </ul>
+                        </li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+                <script src="<?= $baseUrl ?>/assets/js/navbar-menu.js?v=<?= hash_file('sha256', dirname(__DIR__, 3) . '/assets/js/navbar-menu.js') ?>" defer></script>
 
                 <a class="nav-link<?= $activeNav('cart') ?>"
                    href="<?= $baseUrl ?>/pages/cart.php">
@@ -143,17 +222,5 @@ if (!empty($_SESSION['cart'])) {
         </div>
     </div>
 </nav>
-<?php if ($currentPage === 'products.php' && !empty($navbarCategories)): ?>
-<nav class="navbar-categories" aria-label="Danh mục phụ tùng">
-    <div class="container">
-        <div class="navbar-category-links">
-            <?php foreach ($navbarCategories as $navCategory): ?>
-            <?php $categoryActive = $currentPage === 'products.php' && (string) ($filters['category'] ?? '') === (string) $navCategory['id']; ?>
-            <a href="<?= $baseUrl ?>/pages/products.php?category=<?= (int) $navCategory['id'] ?>"<?= $categoryActive ? ' class="active" aria-current="page"' : '' ?>><?= htmlspecialchars($navCategory['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></a>
-            <?php endforeach; ?>
-        </div>
-    </div>
-</nav>
-<?php endif; ?>
 </header>
 <main id="main-content" tabindex="-1">

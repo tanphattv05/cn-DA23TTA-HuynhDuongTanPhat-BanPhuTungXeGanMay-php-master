@@ -38,7 +38,7 @@ try {
     $created = true;
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
-    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'vehicle_years', 'product_vehicle_compatibility'] as $table) {
+    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'product_vehicle_compatibility'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
@@ -98,25 +98,31 @@ try {
     $post('models','model',$a);check(count($rows('vehicle_models'))===1,'Duplicate model scoped');
     $post('models','Model',$b);$m2=(int)$rows('vehicle_models')[1]['id'];check(count($rows('vehicle_models'))===2,'Same name other brand allowed');
     $post('models','Model',$a,$m2);check((int)$rows('vehicle_models')[1]['brand_id']===$b,'Changing parent duplicate rejected');
-    foreach(['1899',(string)((int)date('Y')+2),'2020.5','1e3'] as $bad){$post('years',$bad,$m);check(!$rows('vehicle_years'),'Year validation');}
-    $post('years','2020',999999);check(!$rows('vehicle_years'),'Year FK parent');
-    $post('years','2020',$m);$y=(int)$rows('vehicle_years')[0]['id'];
-    $post('years','2020',$m);check(count($rows('vehicle_years'))===1,'Duplicate year');
-    $post('years','2020',$m2);check(count($rows('vehicle_years'))===2,'Year scoped to model');
-    $post('years','2021',$m,$y);check((int)$rows('vehicle_years')[0]['year']===2021,'Edit year');
+    // Phase 26: the "Đời xe" type is gone; models are the last vehicle level.
+    check(request('admin/vehicles.php?type=years')[0]===404 && request('admin/vehicles.php?type=years&id=1')[0]===404,'Year page removed (404)');
+    check($post('years','2020',$m)[0]===400 && $post('years','',$m,'1','delete')[0]===400,'Year writes rejected (400)');
+    $html=request('admin/vehicles.php')[1];
+    check(!str_contains($html,'type=years') && !str_contains($html,'Đời xe') && str_contains($html,'Hãng / Dòng xe') && str_contains($html,'type=models'),'Only brand/model tabs; sidebar "Hãng / Dòng xe"');
+    $post('models','Model',999999,$m);check((int)$rows('vehicle_models')[0]['brand_id']===$a,'Model edit to missing brand rejected');
+    $post('models','Model X',$a,$m);check($rows('vehicle_models')[0]['name']==='Model X','Edit model name');
+    $post('models','Model',$b,$m);check((int)$rows('vehicle_models')[0]['brand_id']===$a && $rows('vehicle_models')[0]['name']==='Model X','Move to brand with same model name rejected');
+    $post('models','Model',$a,$m);check($rows('vehicle_models')[0]['name']==='Model','Rename back');
     $post('brands','<script>alert(1)</script>','',$b);
     $html=request('admin/vehicles.php?type=brands&q=script')[1];check(str_contains($html,'&lt;script&gt;')&&!str_contains($html,'<script>alert(1)</script>'),'Escape and search');
-    check(request('admin/vehicles.php?type=years&id=999999')[0]===404,'Missing edit');
+    check(request('admin/vehicles.php?type=models&id=999999')[0]===404,'Missing edit');
     check(request('admin/vehicles.php?type=unsafe')[0]===404,'Table allowlist');
     $post('brands','','',$a,'delete');check(count($rows('vehicle_brands'))===2,'Brand dependency restrict');
-    $post('models','',$a,$m,'delete');check(count($rows('vehicle_models'))===2,'Model dependency restrict');
-    $db->query("INSERT INTO products(id,category_id,name,price,stock) VALUES(1,1,'Fixture',10,1)");
-    $db->query("INSERT INTO product_vehicle_compatibility(product_id,vehicle_year_id) VALUES(1,$y)");
-    $post('years','',$m,$y,'delete');check(count($rows('vehicle_years'))===2,'Compatibility prevents deletion');
-    $before=$rows('vehicle_years');$post('years','2022',$m,$y,'save','bad');check($rows('vehicle_years')===$before,'Edit CSRF');
-    $post('years','',$m,$y,'delete','bad');check($rows('vehicle_years')===$before,'Delete CSRF');
+    $db->query("INSERT INTO products(id,category_id,name,price,stock) VALUES(1,1,'Fixture',10,1),(2,1,'Fixture 2',10,1)");
+    $db->query("INSERT INTO product_vehicle_compatibility(product_id,vehicle_model_id) VALUES(1,$m),(2,$m)");
+    $post('models','',$a,$m,'delete');$html=request('admin/vehicles.php?type=models')[1];
+    check(count($rows('vehicle_models'))===2 && str_contains($html,'Không thể xóa dòng xe &quot;Model&quot;: đang có 2 sản phẩm được gán.'),'Model in use: delete blocked, message names the product count');
+    $restrict=false;try{$db->query("DELETE FROM vehicle_models WHERE id=$m");}catch(mysqli_sql_exception $e){$restrict=$e->getCode()===1451;}
+    check($restrict,'Compatibility FK RESTRICT prevents model deletion');
+    $before=$rows('vehicle_models');$post('models','Model Z',$a,$m,'save','bad');check($rows('vehicle_models')===$before,'Edit CSRF');
+    $post('models','',$a,$m,'delete','bad');check($rows('vehicle_models')===$before,'Delete CSRF');
+    $db->query('DELETE FROM products WHERE id=2');
+    check((int)$db->query('SELECT COUNT(*) FROM product_vehicle_compatibility')->fetch_row()[0]===1,'Deleting a product cascades its compatibility');
     $db->query('DELETE FROM product_vehicle_compatibility');
-    $post('years','',$m,$y,'delete');check(count($rows('vehicle_years'))===1,'Delete unused year');
     $post('models','',$a,$m,'delete');check(count($rows('vehicle_models'))===1,'Delete unused model');
     $post('brands','','',$a,'delete');check(count($rows('vehicle_brands'))===1,'Delete unused brand');
     for($i=0;$i<11;$i++)$post('brands','Page '.$i);

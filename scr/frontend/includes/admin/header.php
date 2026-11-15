@@ -128,7 +128,7 @@ $assetUrl = $adminUrl . '/assets/adminlte';
                         </a>
                     </li>
                     <li class="nav-item"><a href="<?= $adminUrl ?>/messages.php" id="admin-chat-nav" class="nav-link <?= $currentPage === 'messages.php' ? 'active' : '' ?>"><p>Tin nhắn <span id="admin-chat-badge" class="badge text-bg-danger ms-1"<?= empty($adminChatUnread) ? ' hidden' : '' ?> aria-label="Cuộc trò chuyện chưa đọc"><?= (int) ($adminChatUnread ?? 0) ?></span></p></a></li>
-                    <li class="nav-item"><a href="<?= $adminUrl ?>/vehicles.php" class="nav-link <?= in_array($currentPage, ['vehicles.php','save-vehicle.php'], true)?'active':'' ?>"><p>Hãng / Dòng / Đời xe</p></a></li>
+                    <li class="nav-item"><a href="<?= $adminUrl ?>/vehicles.php" class="nav-link <?= in_array($currentPage, ['vehicles.php','save-vehicle.php'], true)?'active':'' ?>"><p>Hãng / Dòng xe</p></a></li>
                     <li class="nav-header">
                         WEBSITE
                     </li>

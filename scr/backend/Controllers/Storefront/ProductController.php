@@ -52,20 +52,23 @@ final class ProductController
             $model = $this->model();
             $categories = $model->categories();
             $priceBounds = $model->priceBounds();
-            if (!$validationErrors && ($filters['vehicle_brand'] !== '' || $filters['vehicle_model'] !== '' || $filters['vehicle_year'] !== '')) {
+            $categoryCounts = null;
+            // Brand alone filters by every model of the brand; brand + model by that model.
+            // Legacy vehicle_year / vehicle_step parameters are not read at all (ignored).
+            if (!$validationErrors && ($filters['vehicle_brand'] !== '' || $filters['vehicle_model'] !== '')) {
                 try {
-                    $choices = $model->vehicleChoices((int)$filters['vehicle_brand'], (int)$filters['vehicle_model'], (int)$filters['vehicle_year']);
-                    if ($filters['vehicle_brand'] === '' || $filters['vehicle_model'] === '' || $filters['vehicle_year'] === '') {
-                        $validationErrors['vehicle'] = 'Vui lòng chọn đủ hãng xe, dòng xe và đời xe.';
-                    } else {
-                        $vehicleFilter = $this->vehicleFilter($filters, $choices);
-                        // "Xóa bộ lọc" clears catalog filters but keeps the selected vehicle.
-                        $resetUrl = $this->catalogUrl(array_intersect_key($filters, array_flip(self::VEHICLE_KEYS)));
-                    }
+                    $choices = $model->vehicleChoices((int)$filters['vehicle_brand'], (int)$filters['vehicle_model']);
+                    $vehicleFilter = $this->vehicleFilter($filters, $choices);
+                    // "Xóa bộ lọc" clears catalog filters but keeps the selected vehicle.
+                    $resetUrl = $this->catalogUrl(array_intersect_key($filters, array_flip(self::VEHICLE_KEYS)));
                 } catch (\DomainException $e) { $validationErrors['vehicle'] = $e->getMessage(); }
             }
             if ($filters['category'] !== '' && !in_array($filters['category'], array_map('strval', array_column($categories, 'id')), true)) {
                 $validationErrors['category'] = 'Danh mục không hợp lệ hoặc không còn tồn tại.';
+            }
+            if ($vehicleFilter) {
+                $categoryCounts = $model->vehicleCategoryCounts((int)$filters['vehicle_brand'], (int)$filters['vehicle_model']);
+                [$categories, $vehicleFilter] = $this->vehicleCategoryBar($filters, $categories, $categoryCounts, $vehicleFilter);
             }
             if (!$validationErrors) {
                 $total = $model->count($filters);
@@ -85,7 +88,22 @@ final class ProductController
         View::storefront('storefront/products/index', compact('products', 'error', 'filters', 'validationErrors', 'categories', 'total', 'totalPages', 'page', 'pagination', 'favoriteState', 'priceBounds', 'vehicleFilter', 'resetUrl'));
     }
 
-    private const VEHICLE_KEYS = ['vehicle_brand', 'vehicle_model', 'vehicle_year'];
+    private const VEHICLE_KEYS = ['vehicle_brand', 'vehicle_model'];
+
+    // Category bar while filtering by vehicle: keep only the vehicle, count matches, add "Tất cả phụ tùng".
+    private function vehicleCategoryBar(array $filters, array $categories, array $counts, array $vehicleFilter): array
+    {
+        $counts = array_map('intval', array_column($counts, 'count', 'id'));
+        $vehicle = array_intersect_key($filters, array_flip(self::VEHICLE_KEYS));
+        foreach ($categories as &$category) {
+            $category['vehicle_count'] = $counts[(int)$category['id']] ?? 0;
+            $category['vehicle_url'] = $this->catalogUrl($vehicle + ['category' => (string)$category['id']]);
+        }
+        unset($category);
+        $vehicleFilter['all_count'] = array_sum($counts);
+        $vehicleFilter['all_url'] = $this->catalogUrl($vehicle);
+        return [$categories, $vehicleFilter];
+    }
 
     // Build a catalog URL from normalized filters: omit empty values and defaults.
     private function catalogUrl(array $filters, array $extra = []): string
@@ -104,10 +122,13 @@ final class ProductController
             foreach ($rows as $row) if ((int)$row['id'] === $id) return (string)$row['name'];
             return '';
         };
+        $brand = $name($choices['brands'], (int)$filters['vehicle_brand']);
+        $modelName = $filters['vehicle_model'] !== '' ? $name($choices['models'], (int)$filters['vehicle_model']) : '';
         return [
-            'brand' => $name($choices['brands'], (int)$filters['vehicle_brand']),
-            'model' => $name($choices['models'], (int)$filters['vehicle_model']),
-            'year' => $name($choices['years'], (int)$filters['vehicle_year']),
+            'brand' => $brand,
+            'model' => $modelName,
+            // "Honda" or "Honda / Wave Alpha".
+            'label' => $modelName !== '' ? $brand . ' / ' . $modelName : $brand,
             'clear_url' => $this->catalogUrl(array_diff_key($filters, array_flip(self::VEHICLE_KEYS))),
         ];
     }
@@ -115,7 +136,8 @@ final class ProductController
     private function catalogInput(array $query): array
     {
         $defaults = ['q'=>'', 'category'=>'', 'min_price'=>'', 'max_price'=>'', 'stock'=>'all', 'sort'=>'newest'];
-        $defaults += ['vehicle_brand'=>'', 'vehicle_model'=>'', 'vehicle_year'=>''];
+        // vehicle_year (removed in phase 26) is deliberately not a filter key: old links still work.
+        $defaults += ['vehicle_brand'=>'', 'vehicle_model'=>''];
         $filters = $defaults; $errors = [];
         foreach ($defaults as $key => $default) {
             if (!isset($query[$key])) continue;
@@ -134,7 +156,7 @@ final class ProductController
         if ($filters['category'] !== '' && (!preg_match('/\A[1-9][0-9]{0,9}\z/', $filters['category']) || (int)$filters['category'] > 2147483647)) {
             $errors['category'] = 'Danh mục không hợp lệ.';
         }
-        foreach (['vehicle_brand','vehicle_model','vehicle_year'] as $key) {
+        foreach (self::VEHICLE_KEYS as $key) {
             if ($filters[$key] !== '' && (!preg_match('/\A[1-9][0-9]{0,9}\z/', $filters[$key]) || (int)$filters[$key] > 2147483647)) $errors[$key] = 'Mã xe không hợp lệ.';
         }
         foreach (['min_price','max_price'] as $key) {
@@ -206,8 +228,8 @@ final class ProductController
         View::storefront('storefront/products/detail', compact('product', 'error', 'canAddToCart', 'csrfToken', 'favoriteState', 'favoriteFlash', 'reviewState', 'compatibleVehicles'));
     }
 
-    // Group rows as brand → model → years. Returns null when the vehicle tables are
-    // unavailable so the product page still renders before migration 23.
+    // Group rows as brand → models ("Honda: Wave Alpha, Vision"). Returns null when the vehicle
+    // tables are unavailable so the product page still renders.
     private function compatibleVehicles(StorefrontProduct $model, int $productId): ?array
     {
         try {
@@ -218,11 +240,11 @@ final class ProductController
         }
         $groups = [];
         foreach ($rows as $row) {
-            $key = $row['brand_id'] . '-' . $row['model_id'];
-            $groups[$key] ??= ['brand' => $row['brand_name'], 'model' => $row['model_name'], 'years' => []];
-            $groups[$key]['years'][] = [
-                'year' => (int) $row['year'],
-                'url' => $this->catalogUrl(['vehicle_brand' => (string) $row['brand_id'], 'vehicle_model' => (string) $row['model_id'], 'vehicle_year' => (string) $row['year_id']]),
+            $brand = (int) $row['brand_id'];
+            $groups[$brand] ??= ['brand' => $row['brand_name'], 'url' => $this->catalogUrl(['vehicle_brand' => (string) $brand]), 'models' => []];
+            $groups[$brand]['models'][] = [
+                'name' => $row['model_name'],
+                'url' => $this->catalogUrl(['vehicle_brand' => (string) $brand, 'vehicle_model' => (string) $row['model_id']]),
             ];
         }
         return array_values($groups);

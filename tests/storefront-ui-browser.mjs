@@ -82,7 +82,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:false});
     const navigate=async path=>{const url=base+path;await send('Page.navigate',{url});for(let n=0;n<300;n++){if(await evaluate(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete' && !!document.querySelector('#catalog-filters')`))return;await delay(100);}throw Error('Catalog navigation timeout');};
     await navigate('pages/products.php');
-    check(await evaluate('(()=>{const f=document.querySelector("#catalog-filters");return f.method==="get" && !f.querySelector("[name=page]") && [...f.querySelectorAll("input,select")].every(e=>e.id && document.querySelector(`label[for="${e.id}"]`));})()'),`Catalog GET labels ${width}`);
+    check(await evaluate('(()=>{const f=document.querySelector("#catalog-filters");return f.method==="get" && !f.querySelector("[name=page]") && [...f.querySelectorAll("input:not([type=hidden]),select")].every(e=>e.id && document.querySelector(`label[for="${e.id}"]`));})()'),`Catalog GET labels ${width}`);
     const q=process.env.MOTOPARTS_CATALOG_QUERY || await evaluate('document.querySelector(".product-card .card-title")?.textContent.trim().slice(0,60) || ""');
     await navigate('pages/products.php?'+new URLSearchParams({q,sort:'price_asc',page:'999999999'}));
     check(await evaluate(`document.querySelector('[name="q"]').value === ${JSON.stringify(q)} && document.querySelector('[name="sort"]').value === 'price_asc'`),`Catalog URL state ${width}`);
@@ -102,10 +102,16 @@ try {
           for(let n=0;n<300;n++){if(await evaluate(`location.href===${JSON.stringify(target)} && document.readyState==='complete' && Number(document.querySelector('#catalog-results')?.dataset.page)===${page+1}`))break;await delay(100);}
         }
       }
-      await evaluate('document.querySelector("#catalog-q").focus()');
+      // Since the filter panel redesign the keyword lives in the navbar search; the panel holds sort + price.
+      if(!(await evaluate('document.querySelector("#catalog-filter-panel").classList.contains("show")'))) {
+        await evaluate('document.querySelector(".catalog-filter-toggle").click()');
+        for(let n=0;n<50;n++){if(await evaluate('document.querySelector("#catalog-filter-panel").classList.contains("show") && !document.querySelector("#catalog-filter-panel").classList.contains("collapsing")'))break;await delay(100);}
+      }
+      await evaluate('document.querySelector("#catalog-sort").focus()');
+      check(await evaluate('document.activeElement.id==="catalog-sort" && getComputedStyle(document.activeElement).boxShadow!=="none"'),`Catalog keyboard focus ${width}`);
       await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
-      check(await evaluate('document.activeElement.id==="catalog-category" && getComputedStyle(document.activeElement).boxShadow!=="none"'),`Catalog keyboard focus ${width}`);
+      check(await evaluate('document.activeElement!==document.querySelector("#catalog-sort") && !!document.activeElement.closest("#catalog-filters")'),`Catalog keyboard Tab order ${width}`);
     }
     await navigate('pages/products.php?q=NoSuchCatalog17DefinitelyAbsent');
     check(await evaluate('document.querySelector(".empty-state")!==null && document.querySelector("#catalog-results").dataset.total === "0"'),`Catalog empty results ${width}`);
@@ -153,7 +159,7 @@ try {
         await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
       } else await evaluate('document.querySelector("#navbar-search button").click()');
       let ready=false;
-      for(let n=0;n<300;n++){if(await evaluate(`document.readyState==='complete' && location.search===${JSON.stringify('?'+new URLSearchParams({q}))} && document.querySelector('#catalog-q')?.value===${JSON.stringify(q)}`)){ready=true;break;}await delay(100);}
+      for(let n=0;n<300;n++){if(await evaluate(`document.readyState==='complete' && location.search===${JSON.stringify('?'+new URLSearchParams({q}))} && document.querySelector('#catalog-filters [name=q]')?.value===${JSON.stringify(q)} && document.querySelector('#navbar-search-q')?.value===${JSON.stringify(q)}`)){ready=true;break;}await delay(100);}
       check(ready && await evaluate('Number(document.querySelector("#catalog-results").dataset.total)>0'),`Navbar ${mode} submits only q ${width}`);
       const ids=await evaluate('[...document.querySelectorAll(".product-card a")].map(a=>a.href).join("|")');
       if(mode==='enter')result=ids;else check(ids===result,`Navbar Enter/button same results ${width}`);

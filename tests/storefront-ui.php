@@ -118,6 +118,29 @@ foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/scr
 $css=file_get_contents($root.'/scr/assets/css/style.css');
 check(str_contains($css,'.storefront-body') && str_contains($css,':focus-visible') && str_contains($css,'prefers-reduced-motion') && !preg_match('~/(app|includes|config)/~',$css), 'UI scoped CSS accessibility and paths');
 check(is_file($root.'/scr/assets/js/main.js'), 'UI existing JavaScript retained');
+// Bootstrap 5.3.3 and Bootstrap Icons 1.11.3 are served locally (offline). Hashes: official SRI
+// (getbootstrap.com / icons.getbootstrap.com); fonts checked against the npm release tarball.
+$vendor=$root.'/scr/assets/vendor/';
+$vendorFiles=[
+    'bootstrap-5.3.3/css/bootstrap.min.css'=>'QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH',
+    'bootstrap-5.3.3/js/bootstrap.bundle.min.js'=>'YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz',
+    // Admin: 5.3.8 bundle, checked against the npm tarball, GitHub release zip and jsDelivr hash.
+    'bootstrap-5.3.8/js/bootstrap.bundle.min.js'=>'FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI',
+    'bootstrap-icons-1.11.3/font/bootstrap-icons.min.css'=>'XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+',
+    'bootstrap-icons-1.11.3/font/fonts/bootstrap-icons.woff2'=>'QV+/zNG6sFIQ/qAWRxaR4sjpF37wr046d3pTS5QlogmJfbmyeiWip4YIIGmdK4pa',
+    'bootstrap-icons-1.11.3/font/fonts/bootstrap-icons.woff'=>'jiOBsoZ7OEMAq7BXRR05+D5H/5Lna7TAlXVGHhkfH68p5P1eKJTeI4KCIOfBzG/O',
+];
+foreach($vendorFiles as $path=>$sri) check(is_file($vendor.$path) && base64_encode(hash_file('sha384',$vendor.$path,true))===$sri, 'UI local vendor file matches official release: '.$path);
+check(str_contains(file_get_contents($vendor.'bootstrap-5.3.3/css/bootstrap.min.css',false,null,0,200),'Bootstrap  v5.3.3') && str_contains(file_get_contents($vendor.'bootstrap-icons-1.11.3/font/bootstrap-icons.min.css',false,null,0,200),'Bootstrap Icons v1.11.3') && str_contains(file_get_contents($vendor.'bootstrap-5.3.8/js/bootstrap.bundle.min.js',false,null,0,200),'Bootstrap v5.3.8') && is_file($vendor.'bootstrap-5.3.3/LICENSE') && is_file($vendor.'bootstrap-5.3.8/LICENSE') && is_file($vendor.'bootstrap-icons-1.11.3/LICENSE'), 'UI vendor versions pinned with MIT licenses');
+preg_match_all('~url\("([^"?]+)~',file_get_contents($vendor.'bootstrap-icons-1.11.3/font/bootstrap-icons.min.css'),$fontRefs);
+check($fontRefs[1] && !array_filter($fontRefs[1],static fn($ref)=>!is_file($vendor.'bootstrap-icons-1.11.3/font/'.$ref)), 'UI icon CSS font references resolve locally');
+check(str_contains((string)@file_get_contents($root.'/.gitattributes'),'scr/assets/vendor/** -text'), 'UI vendor files exempt from line-ending conversion');
+foreach(['index.php','pages/products.php','pages/login.php','pages/product-detail.php?id=1'] as $path) {
+    $html=request($path)[1];
+    preg_match_all('~<(?:link|script)\b[^>]*\b(?:href|src)="([^"]+)"~i',$html,$assetRefs);
+    $external=array_filter($assetRefs[1],static fn($ref)=>preg_match('~^(?:https?:)?//~i',$ref));
+    check(!$external && str_contains($html,'/scr/assets/vendor/bootstrap-5.3.3/css/bootstrap.min.css') && str_contains($html,'/scr/assets/vendor/bootstrap-icons-1.11.3/font/bootstrap-icons.min.css') && str_contains($html,'/scr/assets/vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js') && !str_contains($html,'cdn.jsdelivr.net'), 'UI storefront uses local Bootstrap, no CDN: '.$path);
+}
 $protected=json_decode(file_get_contents(__DIR__.'/fixtures/storefront-ui-protected.json'),true,512,JSON_THROW_ON_ERROR);
 foreach($protected as $group=>$files) {
     $actual=[];

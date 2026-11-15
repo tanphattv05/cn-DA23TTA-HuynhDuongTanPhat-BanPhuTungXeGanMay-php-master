@@ -16,6 +16,8 @@ Máy kiểm thử hiện không có GD; không tuyên bố đã chạy nhánh GD
 3. Dùng PHP 8.2 từ XAMPP để tránh thiếu mysqli/mysqlnd/mbstring so với PHP khác trong PATH.
 4. Giữ quyền ghi session PHP và scr/assets/images/products cho tài khoản chạy Apache.
    Không cấp khả năng thực thi script trong thư mục ảnh.
+5. Storefront dùng Bootstrap 5.3.3 và Bootstrap Icons 1.11.3 local trong scr/assets/vendor, không cần
+   internet; giữ nguyên thư mục này khi chép dự án (xem [giai đoạn 25.2](MVC-PHASE-25.2.md)).
 
 Base URL hiện được dùng trong layout/middleware/index gốc theo đúng tên dự án nêu trên.
 Không có cấu hình URL tự phát hiện. Nếu đổi tên thư mục hoặc dùng virtual host, cần
@@ -25,13 +27,15 @@ rà mọi base URL trong runtime và chạy lại test; tài liệu này giữ c
 
 Với cài mới, trong phpMyAdmin tạo database trống tên phutung_xemay, charset utf8mb4,
 collation utf8mb4_general_ci. Import [database-schema.sql](database-schema.sql).
-File chỉ có 14 CREATE TABLE theo thứ tự khóa ngoại: categories, users, products, orders,
+File chỉ có 13 CREATE TABLE theo thứ tự khóa ngoại: categories, users, products, orders,
 order_details, favorites, product_reviews, shipping_addresses, vehicle_brands, vehicle_models,
-vehicle_years, product_vehicle_compatibility, chat_conversations, chat_messages;
+product_vehicle_compatibility, chat_conversations, chat_messages;
 không có dữ liệu hoặc tài khoản mẫu, không tạo/drop database. Không import file này
 vào DB đang có dữ liệu. Nếu phục hồi hệ thống đang dùng, dùng backup riêng của chủ dự án.
 DB cũ chỉ có 5 bảng gốc: sao lưu rồi import một lần, theo thứ tự, các file còn thiếu trong
-docs/migrations (phase-18, phase-19, phase-21.2, phase-23, phase-24-chat).
+docs/migrations (phase-18, phase-19, phase-21.2, phase-23, phase-24-chat,
+phase-26-remove-vehicle-years). File phase 26 dùng DELIMITER nên chạy bằng MySQL client (không qua
+tab Import), sau khi sao lưu: `D:\xampp\mysql\bin\mysql.exe -uroot phutung_xemay < docs\migrations\phase-26-remove-vehicle-years.sql`.
 Cài mới từ database-schema.sql đã có sẵn hai bảng chat; không import thêm phase-24-chat.sql.
 
 Chỉnh bốn biến kết nối host, username, password, database tại

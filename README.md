@@ -86,7 +86,6 @@ kiểm tra quyền phía máy chủ, giao dịch và khóa `FOR UPDATE` khi đ�
 └── thesis/                 Tài liệu đồ án
     ├── doc/                Báo cáo (.docx)
     ├── pdf/                Báo cáo, poster (.pdf)
-    ├── html/               Báo cáo dạng web
     ├── abs/                Poster, slide báo cáo
     └── refs/               Tài liệu tham khảo
 ```

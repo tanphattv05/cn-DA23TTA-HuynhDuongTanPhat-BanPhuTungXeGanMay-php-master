@@ -24,29 +24,32 @@ $authToken=auth_form_token();
 check(strlen($authToken)===64,'Auth form supplies random CSRF token');
 $secret='Auth-only-test!912';
 $registration=['fullname'=>'  Nguyễn <b>Khách</b>  ','email'=>'  MVC.Auth@Example.test  ','phone'=>'090 123 4567','password'=>$secret,'password_confirm'=>$secret,'csrf_token'=>$authToken,'role'=>'admin'];
-$count=(int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0];
+$count=(int)$db->query('SELECT COUNT(*) FROM nguoi_dung')->fetch_row()[0];
 foreach ([
     ['fullname'=>' '],['fullname'=>str_repeat('a',101)],['email'=>'bad'],['email'=>str_repeat('a',101).'@test.invalid'],
-    ['phone'=>'bad'],['password'=>'12345','password_confirm'=>'12345'],['password_confirm'=>'different'],
+    ['password'=>'12345','password_confirm'=>'12345'],['password_confirm'=>'different'],
     ['password'=>str_repeat('a',73),'password_confirm'=>str_repeat('a',73)],['password'=>"abc\0def",'password_confirm'=>"abc\0def"],
     ['fullname[]'=>'bad','fullname'=>null],['password[]'=>'bad','password'=>null],['csrf_token'=>'bad']
 ] as $invalid) {
     $payload=array_replace($registration,$invalid);
     foreach ($payload as $k=>$v) if ($v===null) unset($payload[$k]);
-    check(request('actions/register.php',$payload)[0]===303 && (int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===$count,'Invalid registration rejected: '.key($invalid));
+    check(request('actions/register.php',$payload)[0]===303 && (int)$db->query('SELECT COUNT(*) FROM nguoi_dung')->fetch_row()[0]===$count,'Invalid registration rejected: '.key($invalid));
 }
 $old=request('pages/register.php')[1];
 check(str_contains($old,'Nguyễn &lt;b&gt;Khách&lt;/b&gt;') && !str_contains($old,$secret) && !str_contains(json_encode(auth_state()),$secret),'Old input escaped without password');
-check(request('actions/register.php',array_diff_key($registration,['csrf_token'=>1]))[0]===303 && (int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===$count,'Registration missing CSRF cannot write');
+check(request('actions/register.php',array_diff_key($registration,['csrf_token'=>1]))[0]===303 && (int)$db->query('SELECT COUNT(*) FROM nguoi_dung')->fetch_row()[0]===$count,'Registration missing CSRF cannot write');
 [$status,,$headers]=request('actions/register.php',$registration);
-$created=$db->query("SELECT id,fullname,email,phone,password,role FROM users WHERE email='mvc.auth@example.test'")->fetch_assoc();
+$created=$db->query("SELECT id,fullname,email,phone,password,role FROM nguoi_dung WHERE email='mvc.auth@example.test'")->fetch_assoc();
 check($status===303 && str_contains($headers,'pages/login.php') && $created && $created['role']==='customer','Registration forces customer and redirects to login');
 $authUserId=(int)$created['id'];
-check($created['email']==='mvc.auth@example.test' && $created['phone']==='0901234567' && $created['fullname']==='Nguyễn <b>Khách</b>','Registration normalizes public fields');
+check($created['email']==='mvc.auth@example.test' && $created['phone']===null && $created['fullname']==='Nguyễn <b>Khách</b>','Registration normalizes public fields; the posted phone is ignored, phone stays NULL (phase 44.3)');
+// Phase 44.3: the register form has no phone box, so a posted phone (even an invalid one) neither blocks nor gets stored.
+request('actions/register.php',array_replace($registration,['email'=>'mvc.nophone@example.test','phone'=>'bad']));
+check($db->query("SELECT phone FROM nguoi_dung WHERE email='mvc.nophone@example.test'")->fetch_row()===[null],'Registration with an invalid posted phone still succeeds and stores no phone (phase 44.3)');
 check($created['password']!==$secret && password_verify($secret,$created['password']),'Password stored as verifiable hash');
 check(!isset(auth_state()['session']['user']),'Registration does not auto-login');
 request('actions/register.php',$registration);
-check((int)$db->query("SELECT COUNT(*) FROM users WHERE email='mvc.auth@example.test'")->fetch_row()[0]===1,'Duplicate registration does not add user');
+check((int)$db->query("SELECT COUNT(*) FROM nguoi_dung WHERE email='mvc.auth@example.test'")->fetch_row()[0]===1,'Duplicate registration does not add user');
 $login=['email'=>' MVC.AUTH@EXAMPLE.TEST ','password'=>$secret,'csrf_token'=>$authToken,'role'=>'admin','user_id'=>1,'return_to'=>'https://example.com'];
 foreach (['missing@example.test','mvc.auth@example.test'] as $email) {
     request('actions/login.php',array_replace($login,['email'=>$email,'password'=>'Wrong-secret']));
@@ -91,8 +94,8 @@ check(request('pages/cart.php')[0]===302 && request('pages/checkout.php')[0]===3
 check(request('admin/index.php')[0]===302 && request('pages/my-orders.php')[0]===302 && request('pages/order-detail.php?id=1')[0]===302,'Guest blocked from Admin and private orders');
 check(str_contains(request('pages/products.php')[1],'Đăng nhập'),'Navbar becomes guest after logout');
 $hash=password_hash('Admin-test-secret',PASSWORD_DEFAULT);
-$stmt=$db->prepare('UPDATE users SET password=? WHERE id=1'); $stmt->bind_param('s',$hash); $stmt->execute();
-$adminEmail=$db->query('SELECT email FROM users WHERE id=1')->fetch_row()[0];
+$stmt=$db->prepare('UPDATE nguoi_dung SET password=? WHERE id=1'); $stmt->bind_param('s',$hash); $stmt->execute();
+$adminEmail=$db->query('SELECT email FROM nguoi_dung WHERE id=1')->fetch_row()[0];
 $authToken=auth_form_token();
 [$status,,$headers]=request('actions/login.php',['email'=>$adminEmail,'password'=>'Admin-test-secret','csrf_token'=>$authToken]);
 check($status===303 && str_contains($headers,'../admin/index.php') && request('admin/index.php')[0]===200,'Admin login and authorization work');
@@ -100,7 +103,7 @@ $adminHtml=request('admin/index.php')[1];
 check(!preg_match('~href="[^"]*actions/logout.php~',$adminHtml) && substr_count($adminHtml,'actions/logout.php')===2,'Both Admin logout controls use POST');
 request('auth-state.php',['user_id'=>$authUserId,'role'=>'admin']);
 check(request('admin/index.php')[0]===403,'Forged session role cannot elevate customer');
-$owned=$db->query('SELECT id FROM orders WHERE user_id=2 LIMIT 1')->fetch_row();
+$owned=$db->query('SELECT id FROM don_hang WHERE user_id=2 LIMIT 1')->fetch_row();
 if ($owned) check(request('pages/order-detail.php?id='.$owned[0])[0]===404,'Customer cannot read another customer order');
 request('auth-state.php',['user_id'=>2147483647,'role'=>'admin']);
 check(request('pages/my-orders.php')[0]===302 && !isset(auth_state()['session']['user']),'Deleted user invalidates session on protected page');
@@ -177,7 +180,7 @@ try {
     check($finished,'Both competing registrations finish');
     $results=array_map(static fn($worker)=>file_get_contents($worker['output']),$workers); sort($results);
     check($results===['created','rejected'],'Concurrent duplicate converted to friendly rejection: '.implode(',',$results));
-    check((int)$db->query("SELECT COUNT(*) FROM users WHERE email='auth-race@example.test' AND role='customer'")->fetch_row()[0]===1,'Email race creates exactly one customer');
+    check((int)$db->query("SELECT COUNT(*) FROM nguoi_dung WHERE email='auth-race@example.test' AND role='customer'")->fetch_row()[0]===1,'Email race creates exactly one customer');
 } finally {
     foreach ($workers as $worker) {
         if (proc_get_status($worker['process'])['running']) proc_terminate($worker['process']);
@@ -190,16 +193,16 @@ request('actions/login.php',['email'=>"' OR 1=1 --",'password'=>$secret,'csrf_to
 check(!isset(auth_state()['session']['user']),'SQL injection cannot authenticate');
 request('actions/login.php',['email[]'=>'bad','password[]'=>'bad','csrf_token'=>$authToken]);
 check(!isset(auth_state()['session']['user']),'Array credentials rejected without server error');
-$count=(int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0];
-check(request('actions/register.php')[0]===303 && request('actions/login.php')[0]===303 && (int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===$count,'GET cannot register or login');
-$db->query('RENAME TABLE users TO auth_users_unavailable');
+$count=(int)$db->query('SELECT COUNT(*) FROM nguoi_dung')->fetch_row()[0];
+check(request('actions/register.php')[0]===303 && request('actions/login.php')[0]===303 && (int)$db->query('SELECT COUNT(*) FROM nguoi_dung')->fetch_row()[0]===$count,'GET cannot register or login');
+$db->query('RENAME TABLE nguoi_dung TO auth_users_unavailable');
 try {
     [$status,$body]=request('actions/login.php',['email'=>'mvc.auth@example.test','password'=>$secret,'csrf_token'=>$authToken]);
     check($status===303 && !isset(auth_state()['session']['user']) && !str_contains($body,'mysqli'),'DB login failure does not authenticate or expose details');
     request('auth-state.php',['user_id'=>1,'role'=>'admin']);
     [$status,$body]=request('admin/index.php');
     check($status===503 && !preg_match('/Stack trace|SELECT |xampp|mysqli/', $body),'Protected page DB failure is friendly 503');
-} finally { $db->query('RENAME TABLE auth_users_unavailable TO users'); }
+} finally { $db->query('RENAME TABLE auth_users_unavailable TO nguoi_dung'); }
 $adminLogoutToken=customer_test_dom(request('admin/index.php')[1])->query('//input[@name="auth_csrf_token"]')->item(0)->getAttribute('value');
 request('actions/logout.php',['auth_csrf_token'=>$adminLogoutToken]);
 check(!isset(auth_state()['session']['user']) && !isset(auth_state()['session']['cart']) && request('admin/index.php')[0]===302,'Admin logout clears session and removes access');

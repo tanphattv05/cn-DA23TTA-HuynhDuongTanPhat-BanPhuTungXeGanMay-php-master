@@ -7,9 +7,9 @@ if (!isset($app,$db)) {
 $catalogStart=$checks;
 check($db->query('SELECT DATABASE()')->fetch_row()[0]===$testName && str_starts_with($testName,'motoparts_test_'), 'Catalog fixture isolated');
 $savedCookie=$cookie; $cookie=$temp.'/catalog17-cookie.txt';
-$db->query("INSERT INTO categories(name) VALUES ('Catalog17 A'),('Catalog17 B')");
+$db->query("INSERT INTO danh_muc(name) VALUES ('Catalog17 A'),('Catalog17 B')");
 $catA=(int)$db->insert_id; $catB=$catA+1;
-$insert=$db->prepare('INSERT INTO products(category_id,name,brand,price,stock,created_at) VALUES (?,?,?,?,?,?)');
+$insert=$db->prepare('INSERT INTO san_pham(category_id,name,brand,price,stock,created_at) VALUES (?,?,?,?,?,?)');
 $fixture=[];
 for($n=1;$n<=29;$n++) {
     $category=$n%2?$catA:$catB; $name='Catalog17 Part '.sprintf('%02d',$n); $brand=$n%2?'SearchBrandOdd':'SearchBrandEven';
@@ -23,7 +23,7 @@ $insert->bind_param('isssis',$catA,$name,$brand,$price,$stock,$date); $insert->e
 $fetchCatalog=static function(array $query=[]):array {
     [$status,$html]=request('pages/products.php'.($query?'?'.http_build_query($query):''));
     $dom=customer_test_dom($html); $ids=[];
-    foreach($dom->query('//a[starts-with(@href,"product-detail.php?id=")]') as $link) $ids[]=(int)substr($link->getAttribute('href'),strlen('product-detail.php?id='));
+    foreach($dom->query('//a[contains(@class,"product-card-name-link") and starts-with(@href,"product-detail.php?id=")]') as $link) $ids[]=(int)substr($link->getAttribute('href'),strlen('product-detail.php?id='));
     $summary=$dom->query('//*[@id="catalog-results"]')->item(0);
     return ['status'=>$status,'html'=>$html,'dom'=>$dom,'ids'=>$ids,'total'=>$summary?(int)$summary->getAttribute('data-total'):null,'page'=>$summary?(int)$summary->getAttribute('data-page'):null,'pages'=>$summary?(int)$summary->getAttribute('data-pages'):null];
 };
@@ -46,7 +46,11 @@ foreach(['Catalog17 Part 01','  catalog17 part 01  ','SearchBrandOdd','%','_','!
     check($r['total']===$expected && ($expected!==1 || count($r['ids'])===1),'Catalog search literal/case/trim '.$q);
 }
 check($fetchCatalog(['q'=>'Special & Brand'])['ids']===[$special],'Catalog brand search');
-check($fetchCatalog(['q'=>'Catalog17 Part 0'])['total']===9,'Catalog partial name');
+// Phase 33: the phrase still matches as before (Part 01–09), but the word rule ignores 1-character words,
+// so "catalog17" + "part" now also match the other parts: 29 in all.
+$r=$fetchCatalog(['q'=>'Catalog17 Part 0','sort'=>'name_asc']);
+$phrase=array_column(array_filter($fixture,static fn($f)=>str_starts_with($f['name'],'Catalog17 Part 0')),'id');
+check(count($phrase)===9 && !array_diff($phrase,$r['ids']) && $r['total']===29 && $fetchCatalog(['q'=>'Catalog17 Part 01'])['total']===1 && $fetchCatalog(['q'=>'Catalog17 Part 2'])['total']===29,'Catalog partial name (phrase kept; approximate word match adds the other parts)');
 $r=$fetchCatalog(['q'=>'<script>catalog17</script>']);
 check($r['ids']===[$special] && str_contains($r['html'],'&lt;script&gt;catalog17&lt;/script&gt;') && !str_contains($r['html'],'<script>catalog17</script>'),'Catalog escapes q and product HTML');
 check($fetchCatalog(['q'=>'NoSuchCatalog17'])['total']===0,'Catalog empty search');
@@ -69,7 +73,7 @@ foreach(['min_price','max_price'] as $field) foreach(['-1','abc','1e3','1.5','10
 $r=$fetchCatalog($base+['min_price'=>'2000','max_price'=>'1000']);
 check(!$r['ids'] && str_contains($r['html'],'Giá tối thiểu không được lớn hơn giá tối đa.') && str_contains($r['html'],'value="2000"') && str_contains($r['html'],'value="1000"'),'Catalog reverse bounds retain inputs');
 foreach(['in_stock'=>20,'out_of_stock'=>9,'bad'=>29] as $stock=>$total) check($fetchCatalog($base+['stock'=>$stock])['total']===$total,'Catalog stock '.$stock);
-foreach(['price; DROP TABLE products','bad',str_repeat('x',100),['price_asc']] as $sort) check($fetchCatalog($base+['sort'=>$sort])['ids']===$fetchCatalog($base)['ids'],'Catalog sort allowlist '.json_encode($sort));
+foreach(['price; DROP TABLE san_pham','bad',str_repeat('x',100),['price_asc']] as $sort) check($fetchCatalog($base+['sort'=>$sort])['ids']===$fetchCatalog($base)['ids'],'Catalog sort allowlist '.json_encode($sort));
 foreach(['0','-2','abc','1.5',['2']] as $p) check($fetchCatalog($base+['page'=>$p])['page']===1,'Catalog invalid page '.json_encode($p));
 check($fetchCatalog($base+['page'=>'999999999'])['page']===3,'Catalog clamp to last page');
 check($fetchCatalog($base+['page'=>str_repeat('9',50)])['page']===1,'Catalog page integer overflow defaults safely');
@@ -99,9 +103,9 @@ $preparedBefore=(int)$db->query("SHOW SESSION STATUS LIKE 'Com_stmt_prepare'")->
 check($model->count($filters)===29 && count($model->page($filters,24))===5,'Catalog shared conditions Model count/page');
 check((int)$db->query("SHOW SESSION STATUS LIKE 'Com_stmt_prepare'")->fetch_row()[1] >= $preparedBefore+2,'Catalog executes prepared count and list statements');
 // Known broken table verifies safe 503 even when filtering is requested.
-$db->query('RENAME TABLE products TO catalog17_unavailable');
+$db->query('RENAME TABLE san_pham TO catalog17_unavailable');
 try {$r=$fetchCatalog($base);check($r['status']===503 && !str_contains($r['html'],$testName) && !str_contains($r['html'],'SELECT'),'Catalog safe query failure');}
-finally {$db->query('RENAME TABLE catalog17_unavailable TO products');}
+finally {$db->query('RENAME TABLE catalog17_unavailable TO san_pham');}
 $cookie=$savedCookie;
 if (in_array('--browser',$argv,true)) {
     $environment=getenv();

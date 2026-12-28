@@ -19,14 +19,19 @@ function order_list_filters(array $input): array
     if ($filters['status'] !== '' && !array_key_exists($filters['status'], order_status_labels())) {
         $errors[] = 'Trạng thái lọc không hợp lệ.';
     }
+    // Dates: dd/mm/yyyy, or yyyy-mm-dd from old links. Valid dates are kept as dd/mm/yyyy — the one form used
+    // by the date box, the URL and the pagination links (it is what the box shows and submits).
+    $days = [];
     foreach (['from' => 'Từ ngày', 'to' => 'Đến ngày'] as $key => $label) {
-        $value = $filters[$key];
-        if ($value !== '' && (!preg_match('/\A([1-9][0-9]{3})-([0-9]{2})-([0-9]{2})\z/', $value, $parts)
-            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]))) {
-            $errors[] = $label . ' không hợp lệ. Vui lòng nhập ngày theo định dạng YYYY-MM-DD.';
+        if ($filters[$key] === '') continue;
+        $days[$key] = \MotoParts\App\Core\DateFormat::parseInput($filters[$key]);
+        if ($days[$key] === null) {
+            $errors[] = $label . ' không hợp lệ, nhập theo dạng dd/mm/yyyy.';
+        } else {
+            $filters[$key] = \MotoParts\App\Core\DateFormat::input($days[$key]);
         }
     }
-    if (!$errors && $filters['from'] !== '' && $filters['to'] !== '' && $filters['from'] > $filters['to']) {
+    if (!$errors && isset($days['from'], $days['to']) && $days['from'] > $days['to']) {
         $errors[] = 'Từ ngày không được lớn hơn đến ngày.';
     }
     return [$filters, array_unique($errors)];

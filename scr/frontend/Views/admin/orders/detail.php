@@ -5,22 +5,22 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 }
 ?>
 <div class="py-3">
-    <a class="btn btn-outline-secondary mb-3" href="orders.php">Quay lại danh sách đơn</a>
+    <a class="btn admin-btn-secondary mb-3" href="orders.php">Quay lại danh sách đơn</a>
     <?php if ($success): ?><div class="alert alert-success" role="status"><?= product_escape($success) ?></div><?php endif; ?>
     <?php if ($actionError): ?><div class="alert alert-danger" role="alert"><?= product_escape($actionError) ?></div><?php endif; ?>
     <?php if ($error): ?>
         <div class="alert alert-danger" role="alert"><?= product_escape($error) ?></div>
     <?php else: ?>
     <div class="card mb-3"><div class="card-body">
-        <h2 class="fs-5">Đơn hàng #<?= (int) $order['id'] ?></h2>
+        <h2 class="fs-5">Đơn hàng <?= htmlspecialchars(\MotoParts\App\Core\OrderCode::format((int) $order['id']), ENT_QUOTES, 'UTF-8') ?></h2>
         <dl class="row mb-0">
-            <dt class="col-sm-3">Ngày đặt</dt><dd class="col-sm-9"><?= product_escape(date('d/m/Y H:i', strtotime($order['created_at']))) ?></dd>
+            <dt class="col-sm-3">Ngày đặt</dt><dd class="col-sm-9"><?= product_escape(\MotoParts\App\Core\DateFormat::dateTime($order['created_at'])) ?></dd>
             <dt class="col-sm-3">Trạng thái</dt><dd class="col-sm-9"><?= product_escape($statusLabels[$order['status']] ?? 'Không xác định') ?></dd>
-            <dt class="col-sm-3">Tổng tiền đã lưu</dt><dd class="col-sm-9"><?= product_escape(order_money($order['total'])) ?></dd>
+            <dt class="col-sm-3">Tổng tiền đã lưu</dt><dd class="col-sm-9"><?= product_escape(\MotoParts\App\Core\Money::format($order['total'])) ?></dd>
             <dt class="col-sm-3">Tài khoản đặt hàng</dt>
             <dd class="col-sm-9">
                 <?php if ($order['customer_id'] !== null): ?>
-                    <a href="customer-detail.php?id=<?= (int) $order['customer_id'] ?>">Khách hàng #<?= (int) $order['customer_id'] ?></a>
+                    <a href="customer-detail.php?id=<?= (int) $order['customer_id'] ?>">Khách hàng <?= htmlspecialchars(\MotoParts\App\Core\RecordCode::customer((int) $order['customer_id']), ENT_QUOTES, 'UTF-8') ?></a>
                 <?php elseif ($order['user_id'] === null): ?>
                     Khách vãng lai hoặc đơn không còn liên kết tài khoản.
                 <?php else: ?>
@@ -50,16 +50,17 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
             ?>
             <tr>
                 <td><?php if ($hasImage): ?><img src="<?= product_escape(product_image_url($image)) ?>" alt="<?= product_escape($item['name'] ?? 'Sản phẩm') ?>" width="72" height="72" style="object-fit:contain"><?php else: ?>Không có ảnh<?php endif; ?></td>
-                <td><?= product_escape($item['name'] ?? ('Sản phẩm không còn trong hệ thống (#' . (int) $item['product_id'] . ')')) ?></td>
-                <td><?= product_escape(order_money($item['price'])) ?></td>
+                <?php // Phase 42: the name opens the Admin product form while the product still exists; a deleted one gets no link. ?>
+                <td><?php if ((int) $item['product_exists'] === 1): ?><a class="fw-semibold" href="product-form.php?id=<?= (int) $item['product_id'] ?>" aria-label="Sửa sản phẩm <?= product_escape($item['name']) ?>"><?= product_escape($item['name']) ?></a><?php else: ?><?= product_escape($item['name'] ?? ('Sản phẩm không còn trong hệ thống (' . \MotoParts\App\Core\RecordCode::product((int) $item['product_id']) . ')')) ?><?php endif; ?></td>
+                <td><?= product_escape(\MotoParts\App\Core\Money::format($item['price'])) ?></td>
                 <td><?= (int) $item['quantity'] ?></td>
-                <td><?= product_escape(order_money($item['line_total'])) ?></td>
+                <td><?= product_escape(\MotoParts\App\Core\Money::format($item['line_total'])) ?></td>
             </tr>
         <?php endforeach; ?>
         <?php if (!$items): ?><tr><td colspan="5">Đơn hàng chưa có dòng sản phẩm.</td></tr><?php endif; ?>
         </tbody>
     </table></div>
-    <p><strong>Tổng các dòng sản phẩm: <?= product_escape(order_money($totals['detail_total'])) ?></strong></p>
+    <p><strong>Tổng các dòng sản phẩm: <?= product_escape(\MotoParts\App\Core\Money::format($totals['detail_total'])) ?></strong></p>
     <?php if ((int) $totals['differs']): ?>
         <div class="alert alert-warning" role="alert">Tổng các dòng sản phẩm khác tổng tiền đã lưu trên đơn. Vui lòng đối chiếu hồ sơ đơn hàng; hệ thống giữ nguyên số tiền đã lưu.</div>
     <?php endif; ?>
@@ -77,7 +78,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                     <option value="<?= product_escape($next) ?>"><?= product_escape($statusLabels[$next]) ?></option>
                 <?php endforeach; ?>
             </select>
-            <button class="btn btn-primary" type="submit">Lưu trạng thái</button>
+            <button class="btn admin-btn-primary" type="submit">Lưu trạng thái</button>
         </form>
     </div></div>
     <?php endif; ?>

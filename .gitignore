@@ -1,1 +1,8 @@
 /dist/
+*.log
+*.tmp
+*.bak
+~$*
+# Chỉ đưa file cấu trúc lên Git; file export có dữ liệu (tài khoản, số điện thoại) để ngoài Git.
+/database/*.sql
+!/database/database-schema.sql

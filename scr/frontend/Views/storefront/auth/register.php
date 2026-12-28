@@ -47,23 +47,6 @@
                 </div>
 
                 <div class="mb-3">
-                    <label for="phone" class="form-label">
-                        Số điện thoại
-                    </label>
-
-                    <input
-                        type="tel"
-                        autocomplete="tel"
-                        id="phone"
-                        name="phone"
-                        class="form-control"
-                        maxlength="20"
-                        pattern="[0-9]{9,11}"
-                        value="<?= htmlspecialchars($old['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                        required>
-                </div>
-
-                <div class="mb-3">
                     <label for="password" class="form-label">
                         Mật khẩu
                     </label>
@@ -74,12 +57,13 @@
                         autocomplete="new-password"
                         name="password"
                         class="form-control"
-                        minlength="6"
+                        minlength="<?= \MotoParts\App\Core\Password::MIN ?>"
+                        maxlength="<?= \MotoParts\App\Core\Password::MAX ?>"
+                        data-error-length="<?= htmlspecialchars(\MotoParts\App\Core\Password::LENGTH_MESSAGE, ENT_QUOTES, 'UTF-8') ?>"
+                        aria-describedby="password-help"
                         required>
 
-                    <div class="form-text">
-                        Mật khẩu phải có ít nhất 6 ký tự.
-                    </div>
+                    <div id="password-help" class="form-text"><?= htmlspecialchars(\MotoParts\App\Core\Password::HINT, ENT_QUOTES, 'UTF-8') ?></div>
                 </div>
 
                 <div class="mb-4">
@@ -93,7 +77,11 @@
                         autocomplete="new-password"
                         name="password_confirm"
                         class="form-control"
-                        minlength="6"
+                        minlength="<?= \MotoParts\App\Core\Password::MIN ?>"
+                        maxlength="<?= \MotoParts\App\Core\Password::MAX ?>"
+                        data-error-length="<?= htmlspecialchars(\MotoParts\App\Core\Password::LENGTH_MESSAGE, ENT_QUOTES, 'UTF-8') ?>"
+                        data-match="password"
+                        data-error-match="<?= htmlspecialchars(\MotoParts\App\Core\Password::CONFIRM_MESSAGE, ENT_QUOTES, 'UTF-8') ?>"
                         required>
                 </div>
 

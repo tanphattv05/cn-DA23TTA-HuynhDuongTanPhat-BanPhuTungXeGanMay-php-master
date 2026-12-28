@@ -11,7 +11,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
 // replies are only accepted for conversations that already exist.
 final class MessageController
 {
-    private const UNAVAILABLE = 'Chức năng chat chưa khả dụng. Vui lòng thử lại sau.';
+    private const UNAVAILABLE = 'Chức năng nhắn tin chưa khả dụng. Vui lòng thử lại sau.';
     private Chat $model;
     private int $adminId;
 

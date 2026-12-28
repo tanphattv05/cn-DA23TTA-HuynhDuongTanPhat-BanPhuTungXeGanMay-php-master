@@ -46,16 +46,16 @@ final class Chat
     {
         if ($afterId === 0) {
             return $this->rows('SELECT id, sender_role, body, created_at FROM (
-                SELECT id, sender_role, body, created_at FROM chat_messages WHERE conversation_id=? ORDER BY id DESC LIMIT ' . self::INITIAL_LIMIT . '
+                SELECT id, sender_role, body, created_at FROM tin_nhan WHERE conversation_id=? ORDER BY id DESC LIMIT ' . self::INITIAL_LIMIT . '
             ) latest ORDER BY id', 'i', [$conversationId]);
         }
-        return $this->rows('SELECT id, sender_role, body, created_at FROM chat_messages
+        return $this->rows('SELECT id, sender_role, body, created_at FROM tin_nhan
             WHERE conversation_id=? AND id>? ORDER BY id LIMIT ' . self::POLL_LIMIT, 'ii', [$conversationId, $afterId]);
     }
 
     private function conversationOf(int $userId): ?int
     {
-        $row = $this->query('SELECT id FROM chat_conversations WHERE user_id=?', 'i', [$userId])->get_result()->fetch_row();
+        $row = $this->query('SELECT id FROM cuoc_tro_chuyen WHERE user_id=?', 'i', [$userId])->get_result()->fetch_row();
         return $row ? (int) $row[0] : null;
     }
 
@@ -67,8 +67,8 @@ final class Chat
 
     public function customerUnread(int $userId): int
     {
-        return $this->value("SELECT COUNT(*) FROM chat_conversations c
-            JOIN chat_messages m ON m.conversation_id=c.id AND m.sender_role='admin' AND m.id>c.customer_last_read_id
+        return $this->value("SELECT COUNT(*) FROM cuoc_tro_chuyen c
+            JOIN tin_nhan m ON m.conversation_id=c.id AND m.sender_role='admin' AND m.id>c.customer_last_read_id
             WHERE c.user_id=?", 'i', [$userId]);
     }
 
@@ -76,13 +76,13 @@ final class Chat
     {
         $this->db->begin_transaction();
         try {
-            if (!$this->query("SELECT id FROM users WHERE id=? AND role='customer' FOR UPDATE", 'i', [$userId])->get_result()->fetch_row()) {
+            if (!$this->query("SELECT id FROM nguoi_dung WHERE id=? AND role='customer' FOR UPDATE", 'i', [$userId])->get_result()->fetch_row()) {
                 throw new \DomainException('Tài khoản không hợp lệ.', 403);
             }
             // One conversation per customer (UNIQUE user_id); the row lock serializes sends.
-            $this->query('INSERT INTO chat_conversations(user_id) VALUES(?) ON DUPLICATE KEY UPDATE id=id', 'i', [$userId]);
-            $conversationId = (int) $this->query('SELECT id FROM chat_conversations WHERE user_id=? FOR UPDATE', 'i', [$userId])->get_result()->fetch_row()[0];
-            $recent = $this->value("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender_role='customer'
+            $this->query('INSERT INTO cuoc_tro_chuyen(user_id) VALUES(?) ON DUPLICATE KEY UPDATE id=id', 'i', [$userId]);
+            $conversationId = (int) $this->query('SELECT id FROM cuoc_tro_chuyen WHERE user_id=? FOR UPDATE', 'i', [$userId])->get_result()->fetch_row()[0];
+            $recent = $this->value("SELECT COUNT(*) FROM tin_nhan WHERE conversation_id=? AND sender_role='customer'
                 AND created_at > NOW() - INTERVAL 60 SECOND", 'i', [$conversationId]);
             if ($recent >= self::CUSTOMER_PER_MINUTE) throw new \DomainException('Bạn gửi quá nhanh. Vui lòng đợi một chút rồi gửi lại.', 429);
             $message = $this->insert($conversationId, 'customer', $userId, $body);
@@ -96,18 +96,18 @@ final class Chat
         $this->db->begin_transaction();
         try {
             // Locking the Admin row serializes this account's sends across conversations.
-            if (!$this->query("SELECT id FROM users WHERE id=? AND role='admin' FOR UPDATE", 'i', [$adminId])->get_result()->fetch_row()) {
+            if (!$this->query("SELECT id FROM nguoi_dung WHERE id=? AND role='admin' FOR UPDATE", 'i', [$adminId])->get_result()->fetch_row()) {
                 throw new \DomainException('Tài khoản không hợp lệ.', 403);
             }
-            if (!$this->query('SELECT id FROM chat_conversations WHERE id=? FOR UPDATE', 'i', [$conversationId])->get_result()->fetch_row()) {
+            if (!$this->query('SELECT id FROM cuoc_tro_chuyen WHERE id=? FOR UPDATE', 'i', [$conversationId])->get_result()->fetch_row()) {
                 throw new \DomainException('Cuộc trò chuyện không tồn tại.', 404);
             }
-            $recent = $this->value("SELECT COUNT(*) FROM chat_messages WHERE sender_id=? AND sender_role='admin'
+            $recent = $this->value("SELECT COUNT(*) FROM tin_nhan WHERE sender_id=? AND sender_role='admin'
                 AND created_at > NOW() - INTERVAL 60 SECOND", 'i', [$adminId]);
             if ($recent >= self::ADMIN_PER_MINUTE) throw new \DomainException('Bạn gửi quá nhanh. Vui lòng đợi một chút rồi gửi lại.', 429);
             $message = $this->insert($conversationId, 'admin', $adminId, $body);
             // Replying means the store has read everything before this reply.
-            $this->query('UPDATE chat_conversations SET admin_last_read_id=GREATEST(admin_last_read_id, ?) WHERE id=?', 'ii', [(int) $message['id'], $conversationId]);
+            $this->query('UPDATE cuoc_tro_chuyen SET admin_last_read_id=GREATEST(admin_last_read_id, ?) WHERE id=?', 'ii', [(int) $message['id'], $conversationId]);
             $this->db->commit();
             return $message;
         } catch (\Throwable $e) { $this->db->rollback(); throw $e; }
@@ -115,32 +115,32 @@ final class Chat
 
     private function insert(int $conversationId, string $role, int $senderId, string $body): array
     {
-        $this->query('INSERT INTO chat_messages(conversation_id,sender_role,sender_id,body) VALUES(?,?,?,?)', 'isis', [$conversationId, $role, $senderId, $body]);
+        $this->query('INSERT INTO tin_nhan(conversation_id,sender_role,sender_id,body) VALUES(?,?,?,?)', 'isis', [$conversationId, $role, $senderId, $body]);
         $id = (int) $this->db->insert_id;
-        $this->query('UPDATE chat_conversations SET last_message_at=NOW() WHERE id=?', 'i', [$conversationId]);
-        return $this->query('SELECT id, sender_role, body, created_at FROM chat_messages WHERE id=?', 'i', [$id])->get_result()->fetch_assoc();
+        $this->query('UPDATE cuoc_tro_chuyen SET last_message_at=NOW() WHERE id=?', 'i', [$conversationId]);
+        return $this->query('SELECT id, sender_role, body, created_at FROM tin_nhan WHERE id=?', 'i', [$id])->get_result()->fetch_assoc();
     }
 
     // Marks read only up to a message the client has actually displayed (never beyond MAX(id)).
     public function markCustomerRead(int $userId, int $upTo): int
     {
-        $this->query('UPDATE chat_conversations c SET c.customer_last_read_id = GREATEST(c.customer_last_read_id,
-            LEAST(?, (SELECT COALESCE(MAX(m.id),0) FROM chat_messages m WHERE m.conversation_id=c.id))) WHERE c.user_id=?', 'ii', [$upTo, $userId]);
+        $this->query('UPDATE cuoc_tro_chuyen c SET c.customer_last_read_id = GREATEST(c.customer_last_read_id,
+            LEAST(?, (SELECT COALESCE(MAX(m.id),0) FROM tin_nhan m WHERE m.conversation_id=c.id))) WHERE c.user_id=?', 'ii', [$upTo, $userId]);
         return $this->customerUnread($userId);
     }
 
     public function markAdminRead(int $conversationId, int $upTo): bool
     {
         if (!$this->conversation($conversationId)) return false;
-        $this->query('UPDATE chat_conversations c SET c.admin_last_read_id = GREATEST(c.admin_last_read_id,
-            LEAST(?, (SELECT COALESCE(MAX(m.id),0) FROM chat_messages m WHERE m.conversation_id=c.id))) WHERE c.id=?', 'ii', [$upTo, $conversationId]);
+        $this->query('UPDATE cuoc_tro_chuyen c SET c.admin_last_read_id = GREATEST(c.admin_last_read_id,
+            LEAST(?, (SELECT COALESCE(MAX(m.id),0) FROM tin_nhan m WHERE m.conversation_id=c.id))) WHERE c.id=?', 'ii', [$upTo, $conversationId]);
         return true;
     }
 
     public function adminUnreadConversations(): int
     {
-        return $this->value("SELECT COUNT(*) FROM chat_conversations c WHERE EXISTS (
-            SELECT 1 FROM chat_messages m WHERE m.conversation_id=c.id AND m.sender_role='customer' AND m.id>c.admin_last_read_id)");
+        return $this->value("SELECT COUNT(*) FROM cuoc_tro_chuyen c WHERE EXISTS (
+            SELECT 1 FROM tin_nhan m WHERE m.conversation_id=c.id AND m.sender_role='customer' AND m.id>c.admin_last_read_id)");
     }
 
     public function adminList(string $keyword, int $page): array
@@ -154,14 +154,14 @@ final class Chat
             $types = 'ss';
             $values = [$like, $like];
         }
-        $total = $this->value('SELECT COUNT(*) FROM chat_conversations c JOIN users u ON u.id=c.user_id ' . $where, $types, $values);
+        $total = $this->value('SELECT COUNT(*) FROM cuoc_tro_chuyen c JOIN nguoi_dung u ON u.id=c.user_id ' . $where, $types, $values);
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min(max(1, $page), $pages);
         $rows = $this->rows("SELECT c.id, u.fullname, u.email, c.last_message_at,
-                (SELECT m.body FROM chat_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_body,
-                (SELECT m.sender_role FROM chat_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_role,
-                (SELECT COUNT(*) FROM chat_messages m WHERE m.conversation_id=c.id AND m.sender_role='customer' AND m.id>c.admin_last_read_id) AS unread
-            FROM chat_conversations c JOIN users u ON u.id=c.user_id $where
+                (SELECT m.body FROM tin_nhan m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_body,
+                (SELECT m.sender_role FROM tin_nhan m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_role,
+                (SELECT COUNT(*) FROM tin_nhan m WHERE m.conversation_id=c.id AND m.sender_role='customer' AND m.id>c.admin_last_read_id) AS unread
+            FROM cuoc_tro_chuyen c JOIN nguoi_dung u ON u.id=c.user_id $where
             ORDER BY c.last_message_at DESC, c.id DESC LIMIT ? OFFSET ?",
             $types . 'ii', array_merge($values, [self::PER_PAGE, ($page - 1) * self::PER_PAGE]));
         return compact('rows', 'total', 'page', 'pages');
@@ -169,8 +169,8 @@ final class Chat
 
     public function conversation(int $id): ?array
     {
-        return $this->query('SELECT c.id, c.user_id, u.fullname, u.email, u.phone FROM chat_conversations c
-            JOIN users u ON u.id=c.user_id WHERE c.id=?', 'i', [$id])->get_result()->fetch_assoc() ?: null;
+        return $this->query('SELECT c.id, c.user_id, u.fullname, u.email, u.phone FROM cuoc_tro_chuyen c
+            JOIN nguoi_dung u ON u.id=c.user_id WHERE c.id=?', 'i', [$id])->get_result()->fetch_assoc() ?: null;
     }
 
     public function adminMessages(int $conversationId, int $afterId): array

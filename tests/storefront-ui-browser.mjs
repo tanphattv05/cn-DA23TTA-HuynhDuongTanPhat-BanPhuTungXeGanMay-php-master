@@ -42,7 +42,7 @@ try {
       const styles=await evaluate(`(() => {
         const q=s=>document.querySelector(s), rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};
         const bg=e=>getComputedStyle(e).backgroundColor,color=e=>getComputedStyle(e).color;
-        return {body:q('body').className,ink:getComputedStyle(q('body')).getPropertyValue('--mp-ink').trim(),skip:rect(q('.skip-link')),skipDisplay:getComputedStyle(q('.skip-link')).display,header:rect(q('header')),main:rect(q('main')),navBg:bg(q('.navbar')),headerBg:bg(q('header')),stripBg:bg(q('.brand-strip')),navColor:color(q('.nav-link')),footerBg:bg(q('footer')),footerColor:color(q('footer')),css:q('link[href*="assets/css/style.css"]').href,links:[...document.querySelectorAll('link[rel="stylesheet"]')].map(e=>e.href)};
+        return {body:q('body').className,ink:getComputedStyle(q('body')).getPropertyValue('--mp-ink').trim(),skip:rect(q('.skip-link')),skipDisplay:getComputedStyle(q('.skip-link')).display,header:rect(q('header')),main:rect(q('main')),navBg:bg(q('.navbar')),headerBg:bg(q('header')),stripBg:q('.brand-strip')?bg(q('.brand-strip')):null,navColor:color(q('.nav-link')),footerBg:bg(q('footer')),footerColor:color(q('footer')),css:q('link[href*="assets/css/style.css"]').href,links:[...document.querySelectorAll('link[rel="stylesheet"]')].map(e=>e.href)};
       })()`);
       console.log('COMPUTED '+JSON.stringify({width,path,...styles}));
       check(styles.body.split(' ').includes('storefront-body') && styles.ink==='#202328',`Body namespace/variables ${width} ${path}`);
@@ -51,11 +51,11 @@ try {
       await delay(100);
       check(await evaluate('(()=>{const e=document.querySelector(".skip-link"),r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight && Number(getComputedStyle(e).zIndex)>=1000 && document.activeElement===e;})()'),`Skip visible on focus ${width} ${path}`);
       await evaluate('document.querySelector(".skip-link").blur();scrollTo(0,0)');
-      check(styles.navBg==='rgb(29, 32, 37)' && styles.headerBg==='rgb(29, 32, 37)' && styles.stripBg==='rgb(18, 20, 24)',`Opaque navbar/header ${width} ${path}`);
+      check(styles.navBg==='rgb(29, 32, 37)' && styles.headerBg==='rgb(29, 32, 37)' && styles.stripBg==='rgb(18, 20, 24)',`Opaque navbar/header, brand strip #121418 above it (restored in phase 57) ${width} ${path}`);
       const luminance=c=>{const a=c.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return a[0]*.2126+a[1]*.7152+a[2]*.0722;};
       const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
       check(contrast(styles.navColor,styles.headerBg)>=4.5,`Navbar contrast ${width} ${path}`);
-      check(styles.header.top===0 && styles.header.height>=80 && styles.header.height<=(width<1400?250:190) && Math.abs(styles.main.top-styles.header.bottom)<=1,`Header/main geometry ${width} ${path}`);
+      check(styles.header.top===0 && styles.header.height>=80 && styles.header.height<=(width<1200?250:190) && Math.abs(styles.main.top-styles.header.bottom)<=1,`Header/main geometry ${width} ${path}`);
       check(styles.footerBg==='rgb(29, 32, 37)' && contrast(styles.footerColor,styles.footerBg)>=4.5,`Footer contrast ${width} ${path}`);
       const cssResponse=await fetch(styles.css);
       check(cssResponse.status===200 && /^text\/css(?:;|$)/i.test(cssResponse.headers.get('content-type')||''),`CSS HTTP/MIME ${width} ${path}`);
@@ -134,11 +134,11 @@ try {
     const geometry=async()=>await evaluate(`(()=>{
       const rect=s=>document.querySelector(s).getBoundingClientRect(), f=rect('#navbar-search'), b=rect('.navbar-brand'), m=rect('#mainNavbar'), c=rect('.navbar>.container');
       return document.documentElement.scrollWidth<=innerWidth && f.height>=40 && f.height<=55 &&
-        (innerWidth>=1400 ? b.right<=f.left && f.right<=m.left && Math.abs(b.top-f.top)<15 && f.width>=360 && f.width<=520 && rect('header').height<190
+        (innerWidth>=1200 ? b.right<=f.left && f.right<=m.left && Math.abs(b.top-f.top)<15 && f.width>=360 && f.width<=520 && rect('header').height<190
         : f.top>=b.bottom && Math.abs(f.width-(c.width-24))<2 && getComputedStyle(document.querySelector('.navbar-toggler')).display!=='none');
     })()`);
     check(await geometry(),`Navbar layout/no overflow ${width}`);
-    if(width<1400) {
+    if(width<1200) {
       await evaluate('document.querySelector(".navbar-toggler").click()');await delay(400);
       check(await evaluate('document.querySelector("#mainNavbar").classList.contains("show") && document.documentElement.scrollWidth<=innerWidth'),`Navbar menu open ${width}`);
       await evaluate('document.querySelector(".navbar-toggler").click()');await delay(400);
@@ -179,6 +179,94 @@ try {
     }
     console.log(`Navbar viewport ${width}: ${count-widthStart} checks`);
   }
+  // Navbar current page (phase 32.4) on the fixture pages written by storefront-ui.php (real header/navbar,
+  // file named like the real page). Exactly one top-level item is marked: grey tab + red bar, aria-current="page";
+  // every other item has no background, border, bar or underline; all items share size and spacing.
+  const navPages=[['index.php','','Trang chủ'],['products.php','','Sản phẩm'],['product-detail.php','','Sản phẩm'],['cart.php','customer','Giỏ hàng'],['checkout.php','customer','Giỏ hàng'],
+    ['favorites.php','customer','Tài khoản'],['my-orders.php','customer','Đơn hàng của tôi'],['order-detail.php','customer','Đơn hàng của tôi'],['profile.php','customer','Tài khoản'],
+    ['addresses.php','customer','Tài khoản'],['login.php','','Đăng nhập'],['register.php','','Đăng ký']];
+  const navState=`(()=>{const nav=document.querySelector('#mainNavbar .navbar-nav');
+    const items=[...nav.querySelectorAll(':scope > .nav-link, :scope > div > .nav-link, :scope > form > .nav-link')];
+    const st=e=>{const c=getComputedStyle(e);return {bg:c.backgroundColor,bw:c.borderTopWidth,sh:c.boxShadow,td:c.textDecorationLine,box:c.fontSize+'/'+c.paddingLeft+'/'+c.paddingTop};};
+    const cur=items.filter(e=>e.getAttribute('aria-current')==='page');
+    return {count:cur.length,label:cur[0]?.textContent.replace(/\s+/g,' ').trim(),cur:cur[0]?st(cur[0]):null,others:items.filter(e=>!cur.includes(e)).map(st),
+      boxes:[...new Set(items.map(e=>st(e).box))].length,all:document.querySelectorAll('header [aria-current="page"]').length,fits:document.documentElement.scrollWidth<=innerWidth};})()`;
+  const plainItem=o=>o.bg==='rgba(0, 0, 0, 0)' && o.bw==='0px' && o.sh==='none' && o.td==='none';
+  const markedItem=o=>o && o.bg==='rgb(52, 56, 63)' && o.bw==='0px' && /inset/.test(o.sh) && o.td==='none';
+  const openNav=async width=>{if(width<1200){await evaluate('document.querySelector(".navbar-toggler").click()');await delay(450);}};
+  const tabFocus=async()=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});};
+  for(const width of [390,768,1440]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:false});
+    for(const [file,member,label] of navPages) {
+      const url=base+'navfix/'+file+(member?'?member='+member:'');
+      await send('Page.navigate',{url});
+      for(let n=0;n<300;n++){if(await evaluate(`location.href===${JSON.stringify(url)} && document.readyState==='complete' && !!document.querySelector('#nav-fixture')`))break;await delay(100);}
+      await openNav(width);
+      const state=await evaluate(navState);
+      check(state.count===1 && state.all===1 && state.label===label && markedItem(state.cur) && state.others.length>=3 && state.others.every(plainItem) && state.boxes===1 && state.fits,
+        `Navbar current page ${file}${member?' ('+member+')':''}: only "${label}" marked, other items plain, same size, no overflow ${width}: ${JSON.stringify(state)}`);
+    }
+    // Hover, focus and an open "Sản phẩm" menu (not on a product page) only light the text; Tab focus keeps an outline.
+    const url=base+'navfix/my-orders.php?member=customer';
+    await send('Page.navigate',{url});
+    for(let n=0;n<300;n++){if(await evaluate(`location.href===${JSON.stringify(url)} && document.readyState==='complete' && !!document.querySelector('#nav-fixture') && !!window.bootstrap`))break;await delay(100);}
+    await openNav(width);
+    const look=sel=>evaluate(`(()=>{const c=getComputedStyle(document.querySelector(${JSON.stringify(sel)}));return [c.backgroundColor,c.boxShadow,c.textDecorationLine,c.color].join(';');})()`);
+    const cart='#mainNavbar a[href$="/pages/cart.php"]';
+    const before=await look(cart);
+    const p=await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(cart)}).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:p.x,y:p.y});await delay(150);
+    const hovered=await look(cart);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});await delay(50);
+    await evaluate('document.querySelector("#navbar-products-toggle").click(),1');await delay(300);
+    const opened=await look('#navbar-products-toggle');
+    const openedState=await evaluate('document.querySelector("#navbar-products-toggle").classList.contains("show") && !document.querySelector("#navbar-products-toggle").hasAttribute("aria-current")');
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await delay(200);
+    await evaluate('document.querySelector("#navbar-search-q").focus(),1');await tabFocus();
+    const outlines=await evaluate(`[...document.querySelectorAll('#mainNavbar .navbar-nav > .nav-link, #mainNavbar .navbar-nav > div > .nav-link')].map(e=>{e.focus();return e.matches(':focus-visible') && getComputedStyle(e).outlineStyle!=='none' && parseFloat(getComputedStyle(e).outlineWidth)>=2;})`);
+    check(before.startsWith('rgba(0, 0, 0, 0);none;none;') && hovered.startsWith('rgba(0, 0, 0, 0);none;none;') && hovered.endsWith('rgb(255, 255, 255)') && before!==hovered
+      && openedState && opened==='rgba(0, 0, 0, 0);none;none;rgb(255, 255, 255)' && outlines.length>=5 && outlines.every(Boolean),
+      `Navbar hover/open menu only light the text, keyboard focus keeps an outline ${width}: ${JSON.stringify({before,hovered,opened,outlines})}`);
+  }
+  // Phase 34: "Thêm vào giỏ hàng" (outline) left, "Mua ngay" (brand red) right, same form, same size; stacked
+  // ("Thêm vào giỏ hàng" on top) only below 360px. Real detail view via ui-fixture (in stock / sold out).
+  const pageErrors=[];const previousHandler=ws.onmessage;
+  ws.onmessage=event=>{const m=JSON.parse(event.data);
+    if(m.method==='Runtime.exceptionThrown')pageErrors.push(m.params.exceptionDetails.text);
+    if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')pageErrors.push('console.error '+m.params.args.map(a=>a.value).join(' '));
+    previousHandler(event);};
+  await send('Runtime.enable');
+  // Phase 42.1: the "← Quay lại sản phẩm" link under the buttons is gone; the purchase box ends right after the buttons.
+  const buttonsState=`(()=>{const add=document.querySelector('.purchase-actions .purchase-add'),buy=document.querySelector('.purchase-actions .purchase-buy'),copy=document.querySelector('.product-copy');
+    const r=e=>e.getBoundingClientRect(),c=e=>getComputedStyle(e);const a=r(add),b=r(buy),k=r(copy);
+    return {sameForm:add.form!==null && add.form===buy.form && add.compareDocumentPosition(buy)===Node.DOCUMENT_POSITION_FOLLOWING,
+      side:a.right<=b.left+0.5 && Math.abs(a.top-b.top)<1, stacked:a.bottom<=b.top+0.5 && Math.abs(a.left-b.left)<1,
+      sameSize:Math.abs(a.height-b.height)<1 && Math.abs(a.width-b.width)<1 && a.height>=44, inside:a.left>=0 && b.right<=innerWidth, fits:document.documentElement.scrollWidth<=innerWidth,
+      buy:[c(buy).backgroundColor,c(buy).color].join(';'), add:[c(add).backgroundColor,c(add).color,c(add).borderTopColor].join(';'), icon:!!add.querySelector('.bi-cart-plus'),
+      back:!document.querySelector('a.back-link') && !copy.querySelector('a[href$="products.php"]') && !copy.textContent.includes('Quay lại sản phẩm')
+        && k.bottom-Math.max(a.bottom,b.bottom)>=16 && k.bottom-Math.max(a.bottom,b.bottom)<=56,
+      disabled:[add.disabled,buy.disabled].join(',')};})()`;
+  for(const width of [320,390,1440]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:false});
+    const url=base+'ui-fixture.php?view=products/detail&member=customer';
+    await send('Page.navigate',{url});
+    for(let n=0;n<300;n++){if(await evaluate(`location.href===${JSON.stringify(url)} && document.readyState==='complete' && !!document.querySelector('.purchase-actions')`))break;await delay(100);}
+    const st=await evaluate(buttonsState);
+    check(st.sameForm && (width<360?st.stacked:st.side) && st.sameSize && st.inside && st.fits && st.icon && st.back && st.disabled==='false,false'
+      && st.buy==='rgb(198, 32, 50);rgb(255, 255, 255)' && st.add==='rgb(255, 255, 255);rgb(198, 32, 50);rgb(198, 32, 50)',
+      `Detail buttons: "Thêm vào giỏ hàng" ${width<360?'above':'left of'} "Mua ngay", same form and size, brand colours, no back link, balanced space below ${width}: ${JSON.stringify(st)}`);
+    await evaluate('document.querySelector("#quantity").focus(),1');await tabFocus();
+    const first=await evaluate('document.activeElement.classList.contains("purchase-add")');await tabFocus();
+    const second=await evaluate('document.activeElement.classList.contains("purchase-buy") && getComputedStyle(document.activeElement).outlineStyle!=="none"');
+    check(first && second,`Detail Tab order: quantity → "Thêm vào giỏ hàng" → "Mua ngay" ${width}`);
+    const soldOut=base+'ui-fixture.php?view=products/detail&out=1';
+    await send('Page.navigate',{url:soldOut});
+    for(let n=0;n<300;n++){if(await evaluate(`location.href===${JSON.stringify(soldOut)} && document.readyState==='complete' && !!document.querySelector('.purchase-actions')`))break;await delay(100);}
+    const out=await evaluate(buttonsState);
+    check(out.disabled==='true,true' && (width<360?out.stacked:out.side) && out.sameSize && out.fits,`Detail sold out: both buttons disabled, same layout ${width}`);
+  }
+  check(pageErrors.length===0,'Detail pages without console error or exception: '+JSON.stringify(pageErrors));
+  ws.onmessage=previousHandler;
   console.log(`Navbar browser checks: ${count-navStart}`);
   if(process.env.MOTOPARTS_FAVORITES_FIXTURE) {
     for(const width of [390,768,1440]) {
@@ -205,7 +293,8 @@ try {
       for(let n=0;n<300;n++){saved=await evaluate('document.readyState==="complete" && !!document.querySelector(".favorite-control button[aria-pressed=true]")');if(saved)break;await delay(100);}
       check(saved,`Favorites add POST ${width}`);
       await send('Page.navigate',{url:base+'pages/favorites.php'});await waitPage('pages/favorites.php');
-      check(await evaluate('document.querySelectorAll("nav a[aria-current=page]").length===1 && document.querySelector("nav a[aria-current=page]").href.endsWith("/favorites.php")'),`Favorites active nav ${width}`);
+      // Phase 38: "Yêu thích" is in the "Tài khoản" menu, so its page marks the "Tài khoản" icon (one item).
+      check(await evaluate('document.querySelectorAll("nav [aria-current=page]").length===1 && document.querySelector("nav [aria-current=page]").id==="customer-account-toggle" && document.querySelector("#customer-account-menu a[aria-current=true]").href.endsWith("/favorites.php")'),`Favorites active nav ${width}`);
       const shot=await send('Page.captureScreenshot',{format:'png'});
       await writeFile(join(profile,`favorites-${width}.png`),Buffer.from(shot.data,'base64'));
       console.log(`Favorites viewport ${width}: ${count-start} checks`);
@@ -241,6 +330,43 @@ try {
       console.log(`Reviews viewport ${width}: ${count-start} checks`);
     }
   }
+  // Phase 36: Admin date boxes dd/mm/yyyy (orders filter) at 1440 and 390, signed in as the fixture Admin.
+  const dateErrors=[];const dateHandler=ws.onmessage;
+  ws.onmessage=event=>{const m=JSON.parse(event.data);
+    if(m.method==='Runtime.exceptionThrown')dateErrors.push(m.params.exceptionDetails.text);
+    if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')dateErrors.push('console.error '+m.params.args.map(a=>a.value).join(' '));
+    dateHandler(event);};
+  await send('Runtime.enable');
+  const typeText=async text=>{for(const ch of text){await send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,text:ch});await send('Input.dispatchKeyEvent',{type:'keyUp',key:ch});}await delay(80);};
+  for(const width of [1440,390]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:960,deviceScaleFactor:1,mobile:false});
+    await send('Page.navigate',{url:base+'test-session.php?id=1'});await delay(300);
+    await send('Page.navigate',{url:base+'admin/orders.php'});
+    for(let n=0;n<300;n++){if(await evaluate("document.readyState==='complete' && !!document.querySelector('#from[data-date-text]')"))break;await delay(100);}
+    await evaluate('document.querySelector("#from").focus(),1');await typeText('21112026');
+    const typed=await evaluate('[document.querySelector("#from").value, document.querySelector("#from").selectionStart]');
+    check(typed[0]==='21/11/2026' && typed[1]===10,`Typing "21112026" gives "21/11/2026", caret at the end ${width}: ${JSON.stringify(typed)}`);
+    await evaluate('document.querySelector("#to").focus(),1');await typeText('2411');
+    await evaluate('(()=>{const t=document.querySelector("#to");t.setSelectionRange(5,5);return 1;})()');await typeText('2026');
+    check(await evaluate('document.querySelector("#to").value')==='24/11/2026',`Typing on in two steps keeps the slashes ${width}`);
+    const picker=await evaluate(`(()=>{const f=document.querySelector('#from').closest('[data-date-field]'),b=f.querySelector('[data-date-button]'),n=f.querySelector('[data-date-native]'),r=b.getBoundingClientRect();
+      return {supported:typeof n.showPicker==='function',visible:!b.hidden&&r.width>=44&&r.height>0,label:b.getAttribute('aria-label'),icon:!!b.querySelector('.bi-calendar3'),nativeHidden:getComputedStyle(n).opacity==='0'&&n.getBoundingClientRect().width<=1,x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+    check(picker.supported && picker.visible && picker.label==='Chọn ngày' && picker.icon && picker.nativeHidden,`Calendar button shown (showPicker supported), 44px, icon, native input invisible ${width}: ${JSON.stringify(picker)}`);
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:picker.x,y:picker.y,button:'left',clickCount:1});
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:picker.x,y:picker.y,button:'left',clickCount:1});await delay(300);
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await delay(150);
+    // The picker UI is the browser's own; choosing a day sets the native value and fires "change".
+    await evaluate('(()=>{const n=document.querySelector("#from").closest("[data-date-field]").querySelector("[data-date-native]");n.value="2026-11-19";n.dispatchEvent(new Event("change"));return 1;})()');
+    check(await evaluate('document.querySelector("#from").value')==='19/11/2026',`Day chosen in the picker is written back as dd/mm/yyyy ${width}`);
+    await evaluate('document.querySelector("#from").form.submit(),1');
+    for(let n=0;n<300;n++){if(await evaluate("document.readyState==='complete' && location.search.includes('from=')"))break;await delay(100);}
+    // The date boxes and their buttons stay inside the screen (the order table scrolls in its own frame).
+    const after=await evaluate('({search:location.search,from:document.querySelector("#from").value,to:document.querySelector("#to").value,fits:[...document.querySelectorAll("[data-date-field] input[data-date-text], [data-date-field] [data-date-button]")].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}),error:!!document.querySelector(".alert-danger")})');
+    check(after.search.includes('from=19%2F11%2F2026') && after.search.includes('to=24%2F11%2F2026') && after.from==='19/11/2026' && after.to==='24/11/2026' && !after.error && after.fits,`Filter submitted as dd/mm/yyyy, boxes keep it, date boxes inside the screen ${width}: ${JSON.stringify(after)}`);
+  }
+  check(dateErrors.length===0,'Date boxes without console error or exception: '+JSON.stringify(dateErrors));
+  ws.onmessage=dateHandler;
+  await send('Network.clearBrowserCookies');
   console.log(`Completed ${count} browser checks. Screenshots and isolated profile: ${profile}`);
 } finally {
   if(ws?.readyState===WebSocket.OPEN) {ws.send(JSON.stringify({id:999999,method:'Browser.close'}));ws.close();}

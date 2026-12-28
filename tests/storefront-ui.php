@@ -77,19 +77,44 @@ foreach($views as $view) {
     check($dom->query('//footer//a')->length>=3, 'UI footer navigation '.$view);
     if($view==='cart/index') {
         $quantity=$dom->query('//input[@name="quantities[42]"]')->item(0);
-        check($quantity && $quantity->getAttribute('form')==='cart-update' && $quantity->getAttribute('min')==='0', 'UI cart bulk update/zero removal preserved');
+        // Phase 62.2: the quantity saves itself (no "Cập nhật giỏ hàng" button, no zero removal; "Xóa" removes).
+        check($quantity && !$quantity->hasAttribute('form') && $quantity->getAttribute('min')==='1' && $quantity->getAttribute('autocomplete')==='off' && $quantity->hasAttribute('data-cart-quantity')
+            && !str_contains($html,'Cập nhật giỏ hàng'), 'UI cart quantity saves itself (min 1, autocomplete off, no update button)');
     }
     if($view==='checkout/index') check($dom->query('//form//input[@name="submit_token" and string-length(@value)>0]')->length===1, 'UI checkout one-time token preserved');
     if($view==='orders/index') foreach($statusLabels=\MotoParts\App\Core\OrderStatus::labels() as $label) check(str_contains($html,$label), 'UI shared status '.$label);
 }
-foreach(['add_cart','update_cart','remove_cart','login','register','checkout'] as $action) check(isset($uiForms['../actions/'.$action.'.php']), 'UI action URL '.$action);
+// Phase 62.2: the cart has no update_cart form any more (quantities save themselves); cart-checkout posts the ticked lines.
+foreach(['add_cart','cart-checkout','remove_cart','login','register','checkout'] as $action) check(isset($uiForms['../actions/'.$action.'.php']), 'UI action URL '.$action);
 check(isset($uiForms['/'.$project.'/scr/actions/logout.php']), 'UI logout endpoint preserved');
 foreach(['products/index','cart/index','orders/index'] as $view) {
     $dom=customer_test_dom(request('ui-fixture.php?view='.$view.'&empty=1')[1]);
     check($dom->query('//*[contains(@class,"empty-state")]')->length===1, 'UI empty state '.$view);
 }
 $dom=customer_test_dom(request('ui-fixture.php?view=products/detail&out=1')[1]);
-check($dom->query('//button[@disabled]')->length===1 && $dom->query('//form[contains(@action,"add_cart")]')->length===0, 'UI sold-out disabled with no submission');
+// Phase 34: sold out disables both "Thêm vào giỏ hàng" and "Mua ngay" (was one button).
+$disabled=[];foreach($dom->query('//div[contains(@class,"purchase-actions")]/button[@disabled and @type="button"]') as $button)$disabled[]=trim(preg_replace('/\s+/u',' ',$button->textContent));
+check($dom->query('//button[@disabled]')->length===2 && $disabled===['Thêm vào giỏ hàng','Mua ngay'] && $dom->query('//form[contains(@action,"add_cart")]')->length===0, 'UI sold-out: both purchase buttons disabled, no submission');
+// Phase 36: storefront dates only as dd/mm/yyyy (HH:mm); no visible date input.
+$uiDateScan=static function(string $html): bool {
+    $doc=new DOMDocument();@$doc->loadHTML('<?xml encoding="UTF-8">'.$html);
+    foreach(iterator_to_array($doc->getElementsByTagName('script')) as $node)$node->parentNode->removeChild($node);
+    $text=$doc->textContent;
+    if(preg_match('/\b\d{4}-\d{2}-\d{2}\b|\b\d{4}\/\d{2}\/\d{2}\b/',$text))return false;
+    preg_match_all('/\b(\d{2})\/(\d{2})\/(\d{4})\b/',$text,$m,PREG_SET_ORDER);
+    foreach($m as $d)if((int)$d[2]>12||(int)$d[1]>31)return false;
+    $xp=new DOMXPath($doc);
+    return $xp->query('//input[@type="date" and not(@data-date-native)]')->length===0;
+};
+foreach (['orders/index','orders/detail','products/detail'] as $view) {
+    $dateHtml=request('ui-fixture.php?view='.$view.'&member=customer')[1];
+    check($uiDateScan($dateHtml) && ($view==='products/detail' || str_contains($dateHtml,'06/10/2026 12:00')),'UI date format '.$view);
+}
+// Phase 35: storefront prices only as "123.456 ₫" (no-break space): no VNĐ/VND/đ, no ",00"/".00", no plain space.
+foreach (['products/index','products/detail','cart/index','checkout/index','orders/index','orders/detail'] as $view) {
+    $moneyHtml=request('ui-fixture.php?view='.$view.'&member=customer')[1];
+    check(preg_match('/\d\x{00A0}₫/u',$moneyHtml) && !preg_match('/VNĐ|VND|\d\s*đ(?!\p{L})|\d,\d{2}\s*₫|\d\.\d{2}\s*₫|,000\b|\d ₫/u',$moneyHtml),'UI money format '.$view);
+}
 foreach(['auth/login','auth/register','checkout/index'] as $view) {
     $html=request('ui-fixture.php?view='.$view.'&error=1')[1];
     $dom=customer_test_dom($html);
@@ -99,6 +124,60 @@ foreach(['index.php','pages/products.php','pages/login.php','pages/register.php'
     [$status,$html]=request($path); $dom=customer_test_dom($html);
     check($status===200 && $dom->query('//nav//a[@aria-current="page"]')->length===1, 'UI single active navigation '.$path);
 }
+// Phase 36: the Admin date box script and style are served by the temporary copy for the browser checks.
+@mkdir($app.'/assets/js',0777,true); @mkdir($app.'/assets/css',0777,true);
+copy($root.'/scr/assets/js/date-input.js',$app.'/assets/js/date-input.js');
+copy($root.'/scr/assets/css/date-input.css',$app.'/assets/css/date-input.css');
+// Navbar current page (phase 32.4). Fixture pages exist only in the temporary copy: each file carries the
+// name of a real page, so navbar.php (which reads the script name) marks the item of that page; the real
+// header, navbar and footer are rendered for a guest or a signed-in member, without database rows.
+@mkdir($app.'/navfix',0777,true);
+file_put_contents($app.'/navfix/fixture.inc', <<<'PHP'
+<?php
+define('MOTOPARTS_MVC_ENTRY', true);
+require dirname(__DIR__).'/backend/bootstrap.php';
+if (session_status() === PHP_SESSION_NONE) session_start();
+$member = $_GET['member'] ?? '';
+$_SESSION = in_array($member, ['customer', 'admin'], true) ? ['user' => ['id' => 2, 'fullname' => 'Khách thử', 'role' => $member], 'cart' => []] : ['cart' => []];
+$navbarVehicles = [['id' => 1, 'name' => 'Honda', 'models' => [['id' => 1, 'name' => 'Vision', 'count' => 1]]]];
+$filters = ['q' => '', 'category' => ''];
+$includes = dirname(__DIR__).'/frontend/includes/storefront';
+require $includes.'/header.php';
+require $includes.'/navbar.php';
+echo '<p id="nav-fixture">Navbar fixture</p>';
+require $includes.'/footer.php';
+PHP);
+$navPages=['index.php'=>['','Trang chủ'],'products.php'=>['','Sản phẩm'],'product-detail.php'=>['','Sản phẩm'],'cart.php'=>['customer','Giỏ hàng'],'checkout.php'=>['customer','Giỏ hàng'],
+    'favorites.php'=>['customer','Tài khoản'],'my-orders.php'=>['customer','Đơn hàng của tôi'],'order-detail.php'=>['customer','Đơn hàng của tôi'],'profile.php'=>['customer','Tài khoản'],
+    'addresses.php'=>['customer','Tài khoản'],'login.php'=>['','Đăng nhập'],'register.php'=>['','Đăng ký']];
+foreach($navPages as $file=>[$member,$label]) file_put_contents($app.'/navfix/'.$file,"<?php require __DIR__.'/fixture.inc';");
+$navTop='//nav[@aria-label="Điều hướng chính"]//div[contains(@class,"navbar-nav")]';
+// Top-level items: the links and buttons directly in .navbar-nav, in a dropdown wrapper or in the logout form.
+$navItems=$navTop.'/*[contains(@class,"nav-link")] | '.$navTop.'/div/*[contains(@class,"nav-link")] | '.$navTop.'/form/*[contains(@class,"nav-link")]';
+foreach($navPages as $file=>[$member,$label]) {
+    [$status,$html]=request('navfix/'.$file.($member?'?member='.$member:'')); $dom=customer_test_dom($html);
+    $current=[];foreach($dom->query('//header//*[@aria-current="page"]') as $node)$current[]=trim(preg_replace('/\s+/u',' ',$node->textContent));
+    $items=$dom->query($navItems); $plainClass=true;
+    foreach($items as $item) $plainClass=$plainClass && !preg_match('/\b(nav-register|nav-auth|border|bg-transparent|btn)\b/',$item->getAttribute('class'));
+    $marked=$dom->query('('.$navItems.')[@aria-current="page" and contains(@class,"active")]');
+    check($status===200 && $current===[$label] && $marked->length===1 && trim(preg_replace('/\s+/u',' ',$marked->item(0)->textContent))===$label && $plainClass
+        && $dom->query('('.$navItems.')[contains(@class,"active") and not(@aria-current="page")]')->length===0,'Navbar current page '.$file.($member?' ('.$member.')':'').': only "'.$label.'" marked (aria-current="page")');
+}
+// Inside dropdowns the current entry uses aria-current="true", so only the top-level item says "page".
+$dom=customer_test_dom(request('navfix/profile.php?member=customer')[1]);
+check($dom->query('//ul[@id="customer-account-menu"]//a[@aria-current="true" and contains(@class,"active") and contains(@href,"/pages/profile.php")]')->length===1
+    && $dom->query('//button[@id="customer-account-toggle" and @aria-current="page"]')->length===1,'Navbar account dropdown: "Hồ sơ của tôi" current in the set, "Tài khoản" is the page item');
+$dom=customer_test_dom(request('navfix/products.php')[1]);
+check($dom->query('//a[@id="category-all-products" and @aria-current="true"]')->length===1 && $dom->query('//a[@id="navbar-products-toggle" and @aria-current="page"]')->length===1,'Navbar products: "Sản phẩm" is the page item, "Xem tất cả sản phẩm" current in the menu');
+// Guest "Đăng nhập" / "Đăng ký": adjacent plain text links like the other items, no icon, no old classes in the CSS.
+$dom=customer_test_dom(request('index.php')[1]);
+$login=$dom->query('//nav//a[contains(@href,"/pages/login.php")]')->item(0);
+$register=$dom->query('//nav//a[contains(@href,"/pages/register.php")]')->item(0);
+$next=$login?->nextSibling; while($next && $next->nodeType!==XML_ELEMENT_NODE) $next=$next->nextSibling;
+$css=file_get_contents($root.'/scr/assets/css/style.css');
+check($login && $register && $next===$register && $login->getAttribute('class')==='nav-link' && $register->getAttribute('class')==='nav-link'
+    && trim($login->textContent)==='Đăng nhập' && trim($register->textContent)==='Đăng ký' && $dom->query('//nav//a[contains(@href,"/pages/login.php") or contains(@href,"/pages/register.php")]//*')->length===0
+    && !preg_match('/nav-register|nav-auth|customer-account > \.dropdown-toggle|navbar-products > \.dropdown-toggle/',$css),'UI guest login/register: two adjacent plain text links like the other items; old navbar CSS removed');
 // The cart is customer-only (customer-purchase-access): guests go to login.
 check(request('pages/cart.php')[0]===302, 'UI guest cart redirected to login');
 request('ui-fixture.php?view=home/index&member=customer');

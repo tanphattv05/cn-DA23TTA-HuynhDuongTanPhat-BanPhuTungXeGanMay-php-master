@@ -56,7 +56,10 @@ final class AddressController
                     if ($data[$key] === '' || mb_strlen($data[$key], 'UTF-8') > $limit) throw new \DomainException('Họ tên/điện thoại/địa chỉ bắt buộc, tối đa lần lượt 100/20/500 ký tự.');
                 }
                 $_SESSION['address_old'] = $data + ['id'=>$id ?? ''];
-                if (!preg_match('/\A[0-9]{9,11}\z/', $data['phone'])) throw new \DomainException('Số điện thoại phải có từ 9 đến 11 chữ số.');
+                // Phase 39: shared phone rule; the normalized number is saved (and kept for the form).
+                $phone = \MotoParts\App\Core\Phone::normalize($data['phone']);
+                if ($phone === null) throw new \DomainException(\MotoParts\App\Core\Phone::MESSAGE);
+                $data['phone'] = $_SESSION['address_old']['phone'] = $phone;
             }
             (new ShippingAddress(Authenticate::connection()))->save($this->user['id'], $operation, $id, $data, ($_POST['is_default'] ?? '') === '1');
             unset($_SESSION['address_old']);

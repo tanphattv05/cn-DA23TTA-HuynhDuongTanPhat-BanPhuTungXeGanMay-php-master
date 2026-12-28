@@ -1,6 +1,7 @@
 <?php
 namespace MotoParts\App\Services;
 
+use MotoParts\App\Core\Password;
 use MotoParts\App\Models\UserAuth;
 
 if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
@@ -31,18 +32,14 @@ final class AuthService
         if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || strlen($data['email']) > 100) {
             throw new \DomainException('Địa chỉ email không hợp lệ.');
         }
-        if (!preg_match('/\A[0-9]{9,11}\z/', $data['phone'])) {
-            throw new \DomainException('Số điện thoại phải có từ 9 đến 11 chữ số.');
-        }
-        $password = $input['password'] ?? null;
-        if (!is_string($password) || strlen($password) < 6 || strlen($password) > 72 || strpos($password, "\0") !== false) {
-            throw new \DomainException('Mật khẩu phải dài từ 6 đến 72 byte và không chứa ký tự null.');
-        }
-        if ($password !== ($input['password_confirm'] ?? null)) throw new \DomainException('Hai mật khẩu không trùng khớp.');
+        // Phase 44.3: the register form has no phone box; a posted phone is ignored and the account is saved
+        // without one (nguoi_dung.phone allows NULL). The phone is added later in the profile (Core\Phone rule).
+        // Phase 39: one password rule for every form (Core\Password).
+        $password = Password::validateNew($input['password'] ?? null, $input['password_confirm'] ?? null);
         if ($this->users->emailExists($data['email'])) throw new \DomainException('Email này đã được sử dụng.');
         $hash = password_hash($password, PASSWORD_DEFAULT);
         try {
-            return $this->users->createCustomer($data['fullname'], $data['email'], $data['phone'], $hash);
+            return $this->users->createCustomer($data['fullname'], $data['email'], $hash);
         } catch (\mysqli_sql_exception $exception) {
             // The existing unique email index also protects concurrent registrations.
             if ((int) $exception->getCode() === 1062) throw new \DomainException('Email này đã được sử dụng.');

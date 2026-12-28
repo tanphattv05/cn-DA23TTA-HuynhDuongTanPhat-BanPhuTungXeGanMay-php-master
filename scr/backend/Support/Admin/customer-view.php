@@ -10,11 +10,6 @@ function customer_page(array $input): int
     ]) ?: 1;
 }
 
-function customer_date(?string $value): string
-{
-    $timestamp = $value ? strtotime($value) : false;
-    return $timestamp === false ? '—' : date('d/m/Y H:i', $timestamp);
-}
 
 function customer_pagination(string $path, array $query, int $page, int $pages): void
 {

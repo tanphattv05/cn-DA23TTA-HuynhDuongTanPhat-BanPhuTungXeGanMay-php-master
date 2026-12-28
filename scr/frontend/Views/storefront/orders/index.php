@@ -3,6 +3,7 @@
     <h1 class="mb-4">Đơn hàng của tôi</h1>
     <p class="page-intro">Theo dõi trạng thái và xem lại thông tin từng đơn hàng.</p>
 
+    <?php $cancelPart = 'flash'; require dirname(__DIR__, 3) . '/includes/storefront/order-cancel.php'; ?>
     <?php if ($error !== ''): ?>
         <div class="alert alert-danger"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
     <?php elseif (!$orders): ?>
@@ -43,15 +44,12 @@
                         <tr>
                             <td>
                                 <strong>
-                                    #<?= (int) $order['id'] ?>
+                                    <?= htmlspecialchars(\MotoParts\App\Core\OrderCode::format((int) $order['id']), ENT_QUOTES, 'UTF-8') ?>
                                 </strong>
                             </td>
 
                             <td>
-                                <?= date(
-                                    'd/m/Y H:i',
-                                    strtotime($order['created_at'])
-                                ) ?>
+                                <?= \MotoParts\App\Core\DateFormat::dateTime($order['created_at']) ?>
                             </td>
 
                             <td>
@@ -63,12 +61,7 @@
                             </td>
 
                             <td class="fw-bold text-danger">
-                                <?= number_format(
-                                    (float) $order['total'],
-                                    0,
-                                    ',',
-                                    '.'
-                                ) ?> ₫
+                                <?= \MotoParts\App\Core\Money::format($order['total']) ?>
                             </td>
 
                             <td>
@@ -82,16 +75,22 @@
                             </td>
 
                             <td>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
                                 <a
                                     href="order-detail.php?id=<?= (int) $order['id'] ?>"
                                     class="btn btn-outline-dark btn-sm">
                                     Xem chi tiết
                                 </a>
+                                <?php // Phase 55: cancel button (pending) or the "call the shop" note. ?>
+                                <?php $cancelOrder = $order; $cancelPart = 'button'; require dirname(__DIR__, 3) . '/includes/storefront/order-cancel.php'; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+        <?php // Dialogs sit outside the table. ?>
+        <?php foreach ($orders as $cancelOrder): $cancelPart = 'modal'; require dirname(__DIR__, 3) . '/includes/storefront/order-cancel.php'; endforeach; ?>
     <?php endif; ?>
 </div>

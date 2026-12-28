@@ -12,21 +12,32 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 <?php else: ?>
 <div class="container py-5">
 
+    <?php $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
     <div class="section-heading">
         <div>
         <p class="eyebrow">DANH MỤC SẢN PHẨM / MOTOPARTS</p>
+        <?php if (!empty($vehicleFilter)): ?>
+        <h1 class="fw-bold"><?= $escape($vehicleFilter['title']) ?></h1>
+        <p id="catalog-description" class="text-muted">
+            <?= $escape($vehicleFilter['description']) ?>
+        </p>
+        <?php else: ?>
         <h1 class="fw-bold">SẢN PHẨM PHỤ TÙNG XE GẮN MÁY</h1>
-        <p class="text-muted">
+        <p id="catalog-description" class="text-muted">
             Các sản phẩm phụ tùng chất lượng dành cho xe gắn máy
         </p>
+        <?php endif; ?>
         </div>
     </div>
 
-    <?php if (!empty($vehicleFilter)): ?>
-    <div id="vehicle-active" class="alert alert-secondary d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
-        <span>Đang lọc theo xe: <strong><?= htmlspecialchars($vehicleFilter['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></strong></span>
-        <a id="vehicle-filter-clear" class="btn btn-sm btn-outline-dark" href="<?= htmlspecialchars($vehicleFilter['clear_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">Bỏ lọc xe</a>
-    </div>
+    <?php if (!empty($categoryChips)): ?>
+    <nav id="category-chips" class="category-chips" aria-label="Loại phụ tùng">
+        <ul>
+            <?php foreach ($categoryChips as $chip): ?>
+            <li><a class="category-chip<?= $chip['current'] ? ' is-current" aria-current="true' : '' ?>" href="<?= htmlspecialchars($chip['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><?= htmlspecialchars($chip['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></a></li>
+            <?php endforeach; ?>
+        </ul>
+    </nav>
     <?php endif; ?>
     <?php
     $filtersExpanded = !empty($validationErrors);
@@ -74,9 +85,9 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                             <div class="price-range-value"><span>Đến</span><output id="price-high-label" for="price-high"></output></div>
                         </div>
                         <div class="price-range-track">
-                            <label class="visually-hidden" for="price-low">Giá tối thiểu</label>
+                            <label class="visually-hidden" for="price-low">Giá từ (₫)</label>
                             <input id="price-low" type="range" min="0" max="0" value="0" step="1" disabled>
-                            <label class="visually-hidden" for="price-high">Giá tối đa</label>
+                            <label class="visually-hidden" for="price-high">Giá đến (₫)</label>
                             <input id="price-high" type="range" min="0" max="0" value="0" step="1" disabled>
                         </div>
                         <p id="price-range-note" class="small text-muted mb-0">Kéo hai đầu để chọn giá. Dùng phím mũi tên khi chọn đầu kéo.</p>
@@ -90,6 +101,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
             </div>
         </div>
     </form>
+    <script src="../assets/js/money.js?v=<?= hash_file('sha256', dirname(__DIR__, 4) . '/assets/js/money.js') ?>" defer></script>
     <script src="../assets/js/catalog-price-range.js?v=<?= hash_file('sha256', dirname(__DIR__, 4) . '/assets/js/catalog-price-range.js') ?>" defer></script>
     </div>
         </div>
@@ -109,59 +121,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
 
                 <div class="col-xl-3 col-lg-4 col-sm-6 mb-4">
 
-                    <div class="card product-card h-100 shadow-sm">
-
-                        <div class="product-card-image">
-                        <img
-                            src="<?php echo htmlspecialchars($product['image_url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>"
-                            class="card-img-top" loading="lazy"
-                            alt="<?php echo htmlspecialchars((string) ($product['name'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>"
-                            >
-                        <div class="product-card-favorite">
-                            <?php $favoriteIconOnly = true; require dirname(__DIR__, 3).'/includes/storefront/favorite-button.php'; unset($favoriteIconOnly); ?>
-                        </div>
-                        </div>
-
-                        <div class="card-body d-flex flex-column">
-
-                            <small class="text-muted">
-                                <?php echo htmlspecialchars((string) ($product['category_name'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
-                            </small>
-
-                            <h3 class="card-title mt-2">
-                                <?php echo htmlspecialchars((string) ($product['name'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
-                            </h3>
-                            <?php if ((int)$product['stock'] <= 0): ?><p><span class="badge bg-secondary">Hết hàng</span></p><?php endif; ?>
-
-                            <p class="text-danger fw-bold fs-5">
-                                <?php
-                                echo number_format(
-                                    $product['price'],
-                                    0,
-                                    ',',
-                                    '.'
-                                );
-                                ?> ₫
-                            </p>
-
-                            <p>
-                                Thương hiệu:
-                                <strong>
-                                    <?php echo htmlspecialchars((string) ($product['brand'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
-                                </strong>
-                            </p>
-
-                            <a
-                                href="product-detail.php?id=<?php echo (int) $product['id']; ?>"
-                                class="btn btn-dark mt-auto">
-
-                                Xem chi tiết
-
-                            </a>
-
-                        </div>
-
-                    </div>
+                    <?php require dirname(__DIR__, 3).'/includes/storefront/product-card.php'; ?>
 
                 </div>
 

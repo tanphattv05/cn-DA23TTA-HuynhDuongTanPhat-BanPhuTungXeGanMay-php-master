@@ -64,7 +64,7 @@
     }
 
     function denied(result) {
-        if (result.status === 401 || (result.status === 403 && !result.data.error)) { stop('Phiên đăng nhập Admin đã hết. Vui lòng tải lại trang.'); return true; }
+        if (result.status === 401 || (result.status === 403 && !result.data.error)) { stop('Phiên đăng nhập quản trị đã hết. Vui lòng tải lại trang.'); return true; }
         if (result.status === 403) { stop(result.data.error); return true; }
         if (result.status === 404) { stop(result.data.error || 'Cuộc trò chuyện không còn tồn tại.'); return true; }
         return false;

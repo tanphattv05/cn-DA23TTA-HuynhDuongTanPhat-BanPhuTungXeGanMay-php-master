@@ -17,8 +17,11 @@ function product_validate(array $input): array
             $errors[] = $key === 'name' ? 'Tên sản phẩm bắt buộc, tối đa 255 ký tự.' : 'Thương hiệu tối đa 100 ký tự.';
         }
     }
-    if (!preg_match('/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', $data['price'])) {
-        $errors[] = 'Giá phải từ 0 đến 9999999999.99, dùng dấu chấm và tối đa 2 chữ số thập phân.';
+    // Whole đồng typed the Vietnamese way ("320.000", "320000", "320.000 ₫"...). $data['price'] keeps what was
+    // typed (shown again after an error); $data['price_amount'] is the normalized value that is saved.
+    $data['price_amount'] = \MotoParts\App\Core\Money::parse($data['price']);
+    if ($data['price_amount'] === null) {
+        $errors[] = 'Giá phải là số nguyên đồng từ 0 đến ' . \MotoParts\App\Core\Money::format(\MotoParts\App\Core\Money::MAX) . ', có thể gõ 320000 hoặc 320.000.';
     }
     if (!preg_match('/\A[0-9]{1,10}\z/', $data['stock']) || (float) $data['stock'] > 2147483647) {
         $errors[] = 'Tồn kho phải là số nguyên từ 0 đến 2147483647.';

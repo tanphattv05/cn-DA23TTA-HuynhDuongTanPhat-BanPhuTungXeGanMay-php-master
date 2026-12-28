@@ -47,12 +47,12 @@ final class View
         }
         extract($variables, EXTR_SKIP);
         $includesDirectory = dirname(__DIR__, 2) . '/frontend/includes/storefront';
-        // Navbar "Sản phẩm" menu data (no SQL in the navbar). The catalog supplies its
-        // (vehicle-enriched) categories; an empty list there means the catalog DB failed.
+        // Navbar "Sản phẩm" menu data (no SQL in the navbar): hãng → dòng xe → loại phụ tùng.
+        // On the catalog an empty category list means its DB access failed: skip the menu query.
         $onCatalog = $template === 'storefront/products/index';
-        [$navbarCategories, $navbarVehicles] = $onCatalog && empty($categories)
-            ? [[], []]
-            : \MotoParts\App\Models\StorefrontProduct::navbarMenu($onCatalog ? $categories : null);
+        $navbarVehicles = $onCatalog && empty($categories) ? [] : \MotoParts\App\Models\StorefrontProduct::navbarMenu();
+        // Phase 56: footer "Liên hệ" block (backend/config/store.php).
+        $storeContact = \MotoParts\App\Core\StoreInfo::contact();
         require $includesDirectory . '/header.php';
         require $includesDirectory . '/navbar.php';
         require $file;

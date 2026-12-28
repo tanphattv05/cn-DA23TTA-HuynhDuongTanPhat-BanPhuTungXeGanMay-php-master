@@ -22,12 +22,23 @@ $assetUrl = $adminUrl . '/assets/adminlte';
         - MotoParts
     </title>
 
+    <!-- Biểu tượng tab trình duyệt -->
+<?php require dirname(__DIR__) . '/favicon.php'; ?>
+
     <!-- AdminLTE đã bao gồm CSS Bootstrap -->
     <link rel="stylesheet"
           href="<?= $assetUrl ?>/css/adminlte.css">
+    <!-- Local Bootstrap Icons and the dd/mm/yyyy date box (phase 36). -->
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/vendor/bootstrap-icons-1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/date-input.css?v=<?= hash_file('sha256', dirname(__DIR__, 3) . '/assets/css/date-input.css') ?>">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/form-controls.css?v=<?= hash_file('sha256', dirname(__DIR__, 3) . '/assets/css/form-controls.css') ?>">
+    <!-- Shared Admin buttons (phase 38): primary, secondary, danger; light and dark colour modes. -->
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/admin-buttons.css?v=<?= hash_file('sha256', dirname(__DIR__, 3) . '/assets/css/admin-buttons.css') ?>">
 </head>
 
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+<!-- Vietnamese skip links: AdminLTE only adds its own (English) ones when .skip-links is missing. -->
+<div class="skip-links"><a href="#main" class="skip-link">Bỏ qua, đến nội dung chính</a><a href="#navigation" class="skip-link">Bỏ qua, đến thanh điều hướng</a></div>
 
 <div class="app-wrapper">
 
@@ -39,15 +50,9 @@ $assetUrl = $adminUrl . '/assets/adminlte';
                     <button class="nav-link border-0 bg-transparent"
                             type="button"
                             data-lte-toggle="sidebar"
-                            aria-label="Ẩn hoặc hiện menu">
+                            aria-label="Ẩn hoặc hiện thanh bên">
                         ☰
                     </button>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link" href="<?= $baseUrl ?>/">
-                        Xem website
-                    </a>
                 </li>
             </ul>
 
@@ -82,7 +87,7 @@ $assetUrl = $adminUrl . '/assets/adminlte';
             <a href="<?= $adminUrl ?>/index.php"
                class="brand-link">
                 <span class="brand-text fw-bold">
-                    MotoParts Admin
+                    MotoParts Quản trị
                 </span>
             </a>
         </div>
@@ -130,7 +135,7 @@ $assetUrl = $adminUrl . '/assets/adminlte';
                     <li class="nav-item"><a href="<?= $adminUrl ?>/messages.php" id="admin-chat-nav" class="nav-link <?= $currentPage === 'messages.php' ? 'active' : '' ?>"><p>Tin nhắn <span id="admin-chat-badge" class="badge text-bg-danger ms-1"<?= empty($adminChatUnread) ? ' hidden' : '' ?> aria-label="Cuộc trò chuyện chưa đọc"><?= (int) ($adminChatUnread ?? 0) ?></span></p></a></li>
                     <li class="nav-item"><a href="<?= $adminUrl ?>/vehicles.php" class="nav-link <?= in_array($currentPage, ['vehicles.php','save-vehicle.php'], true)?'active':'' ?>"><p>Hãng / Dòng xe</p></a></li>
                     <li class="nav-header">
-                        WEBSITE
+                        KHÁC
                     </li>
 
                     <li class="nav-item">

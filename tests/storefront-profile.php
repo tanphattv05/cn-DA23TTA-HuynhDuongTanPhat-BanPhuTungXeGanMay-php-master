@@ -38,13 +38,13 @@ try {
     $created = true;
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
-    foreach (['categories', 'products', 'users'] as $table) {
+    foreach (['danh_muc', 'san_pham', 'nguoi_dung'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
     }
-    $db->query("INSERT INTO categories (id,name) VALUES (1,'Test category'),(2,'Other')");
-    $db->query("INSERT INTO users (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
+    $db->query("INSERT INTO danh_muc (id,name) VALUES (1,'Test category'),(2,'Other')");
+    $db->query("INSERT INTO nguoi_dung (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
     mkdir($app, 0777, true);
     mkdir($app . '/assets/css', 0777, true);
     copy($root . '/scr/assets/css/style.css', $app . '/assets/css/style.css');
@@ -86,7 +86,7 @@ try {
     [$status,$html]=request('pages/profile.php');
     check($status===200 && str_contains($html,'customer@test.invalid'), 'Customer profile displayed');
     preg_match('/name="csrf_token" value="([^"]+)"/', $html, $match); $token=$match[1];
-    $snapshot=static fn()=>$db->query('SELECT * FROM users ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+    $snapshot=static fn()=>$db->query('SELECT * FROM nguoi_dung ORDER BY id')->fetch_all(MYSQLI_ASSOC);
     $before=$snapshot();
     $valid=['operation'=>'profile','csrf_token'=>$token,'fullname'=>'New customer','email'=>'new@test.invalid','phone'=>'0901234567','user_id'=>'1','id'=>'1','role'=>'admin'];
     check(request('actions/profile.php')[0]===405, 'GET cannot write');
@@ -106,7 +106,7 @@ try {
     $html=request('pages/profile.php')[1];
     check(str_contains($html,'&lt;script&gt;alert(1)&lt;/script&gt;') && !str_contains($html,'<script>alert(1)</script>'), 'HTML escaped');
     $hash=password_hash('Original123',PASSWORD_DEFAULT);
-    $stmt=$db->prepare('UPDATE users SET password=? WHERE id=2');$stmt->bind_param('s',$hash);$stmt->execute();
+    $stmt=$db->prepare('UPDATE nguoi_dung SET password=? WHERE id=2');$stmt->bind_param('s',$hash);$stmt->execute();
     $pass=['operation'=>'password','csrf_token'=>$token,'current_password'=>'Original123','new_password'=>'NewPassword123','password_confirm'=>'NewPassword123','user_id'=>1];
     $before=$snapshot();
     foreach ([['current_password'=>'wrong'],['password_confirm'=>'wrong'],['new_password'=>'short'],['new_password'=>str_repeat('a',73)],['csrf_token'=>'bad'],['current_password'=>['bad']]] as $bad) {
@@ -123,7 +123,7 @@ try {
     check(request('actions/profile.php',$pass)[0]===303 && $snapshot()===$after,'Repeated password POST rejected');
     check(request('backend/Models/Profile.php')[0]===403 && request('frontend/Views/storefront/profile/index.php')[0]===403,'Internal PHP guarded');
     request('actions/profile.php', array_replace($valid,['csrf_token'=>$match[1],'email'=>'invalid','fullname'=>'PRIVATE DRAFT']));
-    $db->query("INSERT INTO users(id,fullname,email,password,role) VALUES(3,'Other','other@test.invalid','unused','customer')");
+    $db->query("INSERT INTO nguoi_dung(id,fullname,email,password,role) VALUES(3,'Other','other@test.invalid','unused','customer')");
     request('test-session.php?id=3');
     check(!str_contains(request('pages/profile.php')[1],'PRIVATE DRAFT'),'Profile draft isolated across account switches');
     echo "Completed $checks profile checks; live database untouched.\n";

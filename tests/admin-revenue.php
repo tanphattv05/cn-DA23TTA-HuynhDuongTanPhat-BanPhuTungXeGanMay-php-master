@@ -8,11 +8,11 @@ function revenueCheck($ok) { global $checks; if (!$ok) throw new RuntimeExceptio
 try {
     $live->query("CREATE DATABASE `$name` CHARACTER SET utf8mb4"); $created=true;
     $db=new mysqli($host,$username,$password,$name);
-    foreach(['users','orders'] as $table) $db->query($live->query('SHOW CREATE TABLE '.$table)->fetch_row()[1]);
+    foreach(['nguoi_dung','don_hang'] as $table) $db->query($live->query('SHOW CREATE TABLE '.$table)->fetch_row()[1]);
     $model=new \MotoParts\App\Models\Dashboard($db);
     $report=$model->revenueReport('2025-01-01','2026-12-31','day');
     revenueCheck(!$report['rows'] && (int)$report['totals']['order_count']===0 && (float)$report['totals']['revenue']===0.0);
-    $stmt=$db->prepare("INSERT INTO orders(fullname,phone,address,total,status,created_at) VALUES('Fixture','0900000000','Fixture',?,?,?)");
+    $stmt=$db->prepare("INSERT INTO don_hang(fullname,phone,address,total,status,created_at) VALUES('Fixture','0900000000','Fixture',?,?,?)");
     foreach ([['10.10','completed','2025-01-01 00:00:00'],['20.20','completed','2025-01-01 23:59:59'],['0.00','completed','2025-02-01 00:00:00'],['100.00','completed','2026-01-01 00:00:00'],['999.00','pending','2025-01-01 10:00:00'],['888.00','cancelled','2025-01-01 12:00:00']] as [$money,$status,$date]) { $stmt->bind_param('sss',$money,$status,$date); $stmt->execute(); }
     $r=$model->revenueReport('2025-01-01','2026-12-31','day');
     revenueCheck($r['totals']['revenue']==='130.30' && (int)$r['totals']['order_count']===4);

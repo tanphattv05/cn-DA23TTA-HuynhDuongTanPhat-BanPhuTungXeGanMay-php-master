@@ -9,7 +9,8 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
 
 final class Authenticate
 {
-    public const BASE_URL = '/cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr';
+    // Phase 58: from backend/config/app.php (worked out from the folder location), no longer a fixed folder name.
+    public const BASE_URL = \APP_BASE_URL;
 
     public static function connection(): \mysqli
     {
@@ -56,7 +57,8 @@ final class Authenticate
     {
         unset($_SESSION['cart'], $_SESSION['cart_owner'], $_SESSION['cart_csrf_token'],
             $_SESSION['cart_flash'], $_SESSION['checkout_old'], $_SESSION['checkout_error'],
-            $_SESSION['checkout_submit_token'], $_SESSION['completed_order_id'], $_SESSION['completed_order_user_id']);
+            $_SESSION['checkout_submit_token'], $_SESSION['completed_order_id'], $_SESSION['completed_order_user_id'],
+            $_SESSION['checkout_items'], $_SESSION['checkout_source'], $_SESSION['cart_selected']);
     }
 
     public static function requireCustomer(bool $purchase = false): array

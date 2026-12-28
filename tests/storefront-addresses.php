@@ -38,13 +38,13 @@ try {
     $created = true;
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
-    foreach (['categories', 'products', 'users', 'orders', 'order_details'] as $table) {
+    foreach (['danh_muc', 'san_pham', 'nguoi_dung', 'don_hang', 'chi_tiet_don_hang'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
     }
-    $db->query("INSERT INTO categories (id,name) VALUES (1,'Test category'),(2,'Other')");
-    $db->query("INSERT INTO users (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
+    $db->query("INSERT INTO danh_muc (id,name) VALUES (1,'Test category'),(2,'Other')");
+    $db->query("INSERT INTO nguoi_dung (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
     mkdir($app, 0777, true);
     mkdir($app . '/assets/css', 0777, true);
     copy($root . '/scr/assets/css/style.css', $app . '/assets/css/style.css');
@@ -79,17 +79,19 @@ try {
         if ($probe) { fclose($probe); break; }
         usleep(100000);
     }
-    $db->query("INSERT INTO products(id,category_id,name,price,stock) VALUES(1,1,'Address checkout',12.34,20)");
-    $db->query("UPDATE users SET phone='0900000000' WHERE id=2");
-    $db->query("INSERT INTO users(id,fullname,email,password,phone,role) VALUES(3,'Other','other@test.invalid','unused','0900000003','customer')");
-    file_put_contents($app.'/address-fixture.php', '<?php session_start(); $_SESSION=["cart"=>[1=>1]]; if((int)$_GET["id"]) {$_SESSION["user"]=["id"=>(int)$_GET["id"]]; $_SESSION["cart_owner"]=(int)$_GET["id"];}');
+    $db->query("INSERT INTO san_pham(id,category_id,name,price,stock) VALUES(1,1,'Address checkout',12.34,20)");
+    $db->query("UPDATE nguoi_dung SET phone='0900000000' WHERE id=2");
+    $db->query("INSERT INTO nguoi_dung(id,fullname,email,password,phone,role) VALUES(3,'Other','other@test.invalid','unused','0900000003','customer')");
+    file_put_contents($app.'/address-fixture.php', '<?php session_start(); $_SESSION=["cart"=>[1=>1],"checkout_items"=>[1=>1],"checkout_source"=>"cart"]; if((int)$_GET["id"]) {$_SESSION["user"]=["id"=>(int)$_GET["id"]]; $_SESSION["cart_owner"]=(int)$_GET["id"];}');
     $seed=static fn($id)=>request('address-fixture.php?id='.$id);
     $token=static function($html,$field='csrf_token'){preg_match('/name="'.$field.'" value="([^"]+)"/',$html,$m);return $m[1]??'';};
     $seed(2);
     check(request('pages/checkout.php')[0]===200,'Checkout available before migration');
     check(request('pages/addresses.php')[0]===503,'Missing migration safe message');
-    $db->query(file_get_contents($root.'/docs/migrations/phase-21.2-shipping-addresses.sql'));
-    check($db->query('SELECT COUNT(*) FROM shipping_addresses')->fetch_row()[0]==0,'Migration creates empty table');
+    // Add the table exactly as database/database-schema.sql defines it (the migration files were removed after phase 59).
+    require_once $root.'/tests/fixtures/schema-table.php';
+    $db->query(schema_table_sql($root,'dia_chi_giao_hang'));
+    check($db->query('SELECT COUNT(*) FROM dia_chi_giao_hang')->fetch_row()[0]==0,'Migration creates empty table');
     $seed(0);
     check(request('pages/addresses.php')[0]===302 && request('actions/addresses.php',['operation'=>'save'])[0]===302,'Guest denied');
     $seed(1);
@@ -99,7 +101,7 @@ try {
     check(str_contains($html,'Bạn chưa lưu địa chỉ nào.'),'Empty address state');
     check(request('actions/addresses.php')[0]===405,'POST only');
     $base=['csrf_token'=>$csrf,'operation'=>'save','id'=>'','fullname'=>'Receiver','phone'=>'0901234567','address'=>'Street A','user_id'=>'3'];
-    $rows=static fn()=>$db->query('SELECT * FROM shipping_addresses ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+    $rows=static fn()=>$db->query('SELECT * FROM dia_chi_giao_hang ORDER BY id')->fetch_all(MYSQLI_ASSOC);
     foreach ([['csrf_token'=>'bad'],['fullname'=>''],['phone'=>'bad'],['address'=>str_repeat('á',501)],['address'=>['bad']],['id'=>'1 OR 1=1'],['operation'=>'bad']] as $bad) {
         check(request('actions/addresses.php',array_replace($base,$bad))[0]===303 && !$rows(),'Reject invalid '.key($bad));
     }
@@ -113,7 +115,7 @@ try {
         check($rows()===$before,'CSRF protects '.$operation);
     }
     $before=$rows();
-    try {$db->query("UPDATE shipping_addresses SET is_default=1 WHERE id=$b"); check(false,'Unique default');}
+    try {$db->query("UPDATE dia_chi_giao_hang SET is_default=1 WHERE id=$b"); check(false,'Unique default');}
     catch(mysqli_sql_exception $e){check($e->getCode()===1062 && $rows()===$before,'Database rejects second default');}
     request('actions/addresses.php',array_replace($base,['operation'=>'default','id'=>$b]));
     check((int)$rows()[1]['is_default']===1 && (int)$rows()[0]['is_default']===0,'Switch default atomically');
@@ -138,8 +140,8 @@ try {
     $html=request('pages/checkout.php')[1];
     check(str_contains($html,'Street B') && str_contains($html,'value="'.$b.'" selected') && !str_contains($html,'Other private'),'Checkout prefills default; only own choices');
     $checkout=['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'address_id'=>$other,'fullname'=>'Manual','phone'=>'0901111111','address'=>'Manual street','note'=>''];
-    $countOrders=static fn()=>(int)$db->query('SELECT COUNT(*) FROM orders')->fetch_row()[0];
-    $stock=static fn()=>(int)$db->query('SELECT stock FROM products WHERE id=1')->fetch_row()[0];
+    $countOrders=static fn()=>(int)$db->query('SELECT COUNT(*) FROM don_hang')->fetch_row()[0];
+    $stock=static fn()=>(int)$db->query('SELECT stock FROM san_pham WHERE id=1')->fetch_row()[0];
     foreach ([['address_id'=>$other],['address_id'=>'999999'],['address_id'=>['bad']],['csrf_token'=>'bad']] as $bad) {
         request('actions/checkout.php',array_replace($checkout,$bad));
         check($countOrders()===0 && $stock()===20,'Invalid checkout address/CSRF leaves stock and orders');
@@ -148,7 +150,7 @@ try {
     check(str_contains($html,'Manual street') && !str_contains($html,'value="'.$b.'" selected'),'Draft takes precedence over default');
     $checkout['address_id']=$b;
     [$status,,$headers]=request('actions/checkout.php',$checkout);
-    $order=$db->query('SELECT * FROM orders ORDER BY id DESC LIMIT 1')->fetch_assoc();
+    $order=$db->query('SELECT * FROM don_hang ORDER BY id DESC LIMIT 1')->fetch_assoc();
     check($status===303 && str_contains($headers,'order-success.php') && $order['address']==='Street B' && $order['fullname']==='Receiver' && $order['phone']==='0901234567','Checkout saved recipient reloaded server-side');
     check($stock()===19 && $order['total']==='12.34','Existing checkout deduction and total preserved');
     request('actions/checkout.php',$checkout);
@@ -156,24 +158,24 @@ try {
     $seed(2); $csrf=$token(request('pages/addresses.php')[1]);
     request('actions/addresses.php',array_replace($base,['csrf_token'=>$csrf,'operation'=>'delete','id'=>$b]));
     check((int)$rows()[0]['is_default']===1 && count($rows())===2,'Delete default promotes oldest own address');
-    check($db->query('SELECT * FROM orders ORDER BY id LIMIT 1')->fetch_assoc()===$order,'Deleting saved address leaves historical order unchanged');
+    check($db->query('SELECT * FROM don_hang ORDER BY id LIMIT 1')->fetch_assoc()===$order,'Deleting saved address leaves historical order unchanged');
     $html=request('pages/checkout.php')[1];
     $manual=['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'address_id'=>'','fullname'=>'Custom receiver','phone'=>'0902222222','address'=>'Custom street','note'=>'Custom note'];
     request('actions/checkout.php',$manual);
-    check($countOrders()===2 && $db->query('SELECT address FROM orders ORDER BY id DESC LIMIT 1')->fetch_row()[0]==='Custom street','Manual address checkout');
+    check($countOrders()===2 && $db->query('SELECT address FROM don_hang ORDER BY id DESC LIMIT 1')->fetch_row()[0]==='Custom street','Manual address checkout');
     $seed(0);$html=request('pages/checkout.php')[1];
     $guest=array_replace($manual,['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'address_id'=>$a]);
     request('actions/checkout.php',$guest);check($countOrders()===2,'Guest cannot select saved address');
     $guest['address_id']='';request('actions/checkout.php',$guest);
     // Since customer-purchase-access, guests must log in before checkout: no guest order is created.
-    check($countOrders()===2 && (int)$db->query('SELECT COUNT(*) FROM orders WHERE user_id IS NULL')->fetch_row()[0]===0,'Guest manual checkout requires login');
+    check($countOrders()===2 && (int)$db->query('SELECT COUNT(*) FROM don_hang WHERE user_id IS NULL')->fetch_row()[0]===0,'Guest manual checkout requires login');
     $seed(1);$html=request('pages/checkout.php')[1];
     request('actions/checkout.php',array_replace($guest,['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'address_id'=>$a]));
     check($countOrders()===2,'Admin cannot use customer address');
     $seed(2);$csrf=$token(request('pages/addresses.php')[1]);
     request('actions/addresses.php',array_replace($base,['csrf_token'=>$csrf,'operation'=>'delete','id'=>$a]));
     check(str_contains(request('pages/addresses.php')[1],'Bạn chưa lưu địa chỉ nào.'),'Deleting last address safe');
-    $db->query('DELETE FROM users WHERE id=3');
+    $db->query('DELETE FROM nguoi_dung WHERE id=3');
     check(!$rows(),'Foreign key cascade applies only to fixture owner');
     check(request('backend/Models/ShippingAddress.php')[0]===403 && request('frontend/Views/storefront/profile/addresses.php')[0]===403,'Internal files guarded');
     check(request('assets/js/checkout-address.js')[0]===200,'Checkout address JavaScript served');

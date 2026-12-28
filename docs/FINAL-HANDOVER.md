@@ -23,9 +23,9 @@ includes cũ, không bản website thứ hai. Namespace MotoParts\App vẫn gi�
 
 ## Database và cài đặt
 
-[Schema-only](database-schema.sql) có 13 bảng (5 bảng gốc + favorites, product_reviews,
+[Schema-only](../database/database-schema.sql) có 13 bảng (5 bảng gốc + favorites, product_reviews,
 shipping_addresses, 3 bảng xe và 2 bảng chat của giai đoạn 18, 19, 21.2, 23, 24, 26), chỉ DDL, không INSERT/credential/Admin
-mẫu. DB đang dùng từ trước chỉ import thêm các file trong docs/migrations, không import lại schema. Harness đối chiếu SHOW CREATE TABLE, import DB tạm ngẫu nhiên và xóa đúng DB
+mẫu. DB đang dùng được chuyển bằng file export của chính nó, không import lại schema (các file migration cũ đã bỏ sau giai đoạn 59). Harness đối chiếu SHOW CREATE TABLE, import DB tạm ngẫu nhiên và xóa đúng DB
 tạm trong finally. DB thật chỉ được đọc metadata, không ghi dữ liệu.
 
 ZIP không chứa database.php hiện hành. Sao chép database.example.php thành

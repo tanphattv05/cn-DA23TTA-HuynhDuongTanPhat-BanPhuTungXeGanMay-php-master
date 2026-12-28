@@ -25,11 +25,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Source inventory requires Git' }
 $additions = @('.gitignore','scr/backend/config/database.example.php',
     'tests/final-handover.php','tools/build-handover.ps1','docs/FINAL-HANDOVER.md')
 $selected = @($tracked + $additions | Sort-Object -Unique | Where-Object {
-    ($_ -match '^(scr/|docs/|tests/|tools/|README\.md$|index\.php$|\.htaccess$|\.gitignore$)') -and
+    ($_ -match '^(scr/|database/|docs/|tests/|tools/|README\.md$|index\.php$|\.htaccess$|\.gitignore$)') -and
     ($_ -notmatch '(?i)(^|/)(\.git|dist|logs?|cache|sessions?|\.env[^/]*|sess_[^/]*|motoparts_(test|schema)[^/]*)(/|$)|\.(log|tmp|bak|zip|sqlite|db)$') -and
     ($_ -notmatch '^scr/backend/config/(?!database\.example\.php$)') -and
     ($_ -notmatch '^scr/assets/images/products/(?!\.htaccess$)') -and
-    ($_ -notmatch '\.sql$' -or $_ -eq 'docs/database-schema.sql') -and
+    ($_ -notmatch '\.sql$' -or $_ -eq 'database/database-schema.sql') -and
     (Test-Path -LiteralPath (Join-Path $repo $_) -PathType Leaf)
 })
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('motoparts_handover_' + [Guid]::NewGuid().ToString('N'))

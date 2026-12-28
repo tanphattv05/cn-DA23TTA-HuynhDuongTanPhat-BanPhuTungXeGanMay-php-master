@@ -19,7 +19,7 @@
     if (Number(low.value) > Number(high.value)) low.value = high.value;
     const empty = box.dataset.min === '' || box.dataset.max === '';
     low.disabled = high.disabled = empty || start === end;
-    const format = value => new Intl.NumberFormat('vi-VN').format(Number(value)) + ' ₫';
+    const format = MotoPartsMoney.format; // assets/js/money.js (same text as Money::format in PHP)
     function draw() {
         document.getElementById('price-low-label').textContent = format(low.value);
         document.getElementById('price-high-label').textContent = format(high.value);

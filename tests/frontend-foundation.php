@@ -9,7 +9,7 @@ foreach (['index.php', ''] as $url) {
     [$status,$html] = request($url);
     check($status===200 && trim(customer_test_dom($html)->query('//h1')->item(0)->textContent)==='PHỤ TÙNG XE MÁY CHÍNH HÃNG', 'Guest home URL preserved: '.$url);
     check(substr_count($html,'<!DOCTYPE html>')===1 && substr_count($html,'id="mainNavbar"')===1 && substr_count($html,'bootstrap.bundle.min.js')===1, 'Home renders layout exactly once');
-    check(str_contains($html,'/scr/pages/products.php') && str_contains($html,'/scr/assets/css/style.css') && str_contains($html,'/scr/assets/js/main.js'), 'Home asset and product URLs unchanged');
+    check(str_contains($html,'/scr/pages/products.php') && str_contains($html,'/scr/assets/css/style.css') && !str_contains($html,'/scr/assets/js/main.js'), 'Home asset and product URLs unchanged (phase 56: the empty main.js is no longer loaded)');
     check(str_contains($html,'Đăng nhập') && !str_contains($html,'actions/logout.php'), 'Guest navbar preserved');
 }
 foreach (['customer','admin'] as $role) {

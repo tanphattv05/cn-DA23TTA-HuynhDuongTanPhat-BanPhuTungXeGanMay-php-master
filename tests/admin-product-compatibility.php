@@ -38,13 +38,13 @@ try {
     $created = true;
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
-    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'product_vehicle_compatibility'] as $table) {
+    foreach (['danh_muc', 'san_pham', 'nguoi_dung', 'hang_xe', 'dong_xe', 'xe_tuong_thich'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
     }
-    $db->query("INSERT INTO categories (id,name) VALUES (1,'Test category'),(2,'Other')");
-    $db->query("INSERT INTO users (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
+    $db->query("INSERT INTO danh_muc (id,name) VALUES (1,'Test category'),(2,'Other')");
+    $db->query("INSERT INTO nguoi_dung (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
     mkdir($app, 0777, true);
     mkdir($app . '/assets/css', 0777, true);
     copy($root . '/scr/assets/css/style.css', $app . '/assets/css/style.css');
@@ -82,15 +82,15 @@ try {
     request('test-session.php?id=2');
     check(request('admin/product-form.php')[0]===403 && request('admin/save-product.php',[])[0]===403,'Customer denied');
     request('test-session.php?id=1');
-    $db->query("INSERT INTO vehicle_brands(id,name) VALUES(1,'Brand A'),(2,'Brand B')");
+    $db->query("INSERT INTO hang_xe(id,name) VALUES(1,'Brand A'),(2,'Brand B')");
     // Phase 26: compatibility is per model (no year level).
-    $db->query("INSERT INTO vehicle_models(id,brand_id,name) VALUES(1,1,'Model A'),(2,2,'Model B'),(3,1,'Model A2')");
+    $db->query("INSERT INTO dong_xe(id,brand_id,name) VALUES(1,1,'Model A'),(2,2,'Model B'),(3,1,'Model A2')");
     $html=request('admin/product-form.php')[1];
     preg_match('/name="csrf_token" value="([^"]+)"/',$html,$match);$token=$match[1];
-    $base=['id'=>'','name'=>'Test product','category_id'=>'1','price'=>'123.45','brand'=>'Fixture','stock'=>'5','description'=>'Test','csrf_token'=>$token];
+    $base=['id'=>'','name'=>'Test product','category_id'=>'1','price'=>'123.450','brand'=>'Fixture','stock'=>'5','description'=>'Test','csrf_token'=>$token];
     $post=static fn($extra=[])=>request('admin/save-product.php',array_replace($base,$extra));
-    $count=static fn()=> (int)$db->query('SELECT COUNT(*) FROM products')->fetch_row()[0];
-    $links=static fn($id)=>array_map('intval',array_column($db->query('SELECT vehicle_model_id FROM product_vehicle_compatibility WHERE product_id='.(int)$id.' ORDER BY vehicle_model_id')->fetch_all(MYSQLI_ASSOC),'vehicle_model_id'));
+    $count=static fn()=> (int)$db->query('SELECT COUNT(*) FROM san_pham')->fetch_row()[0];
+    $links=static fn($id)=>array_map('intval',array_column($db->query('SELECT vehicle_model_id FROM xe_tuong_thich WHERE product_id='.(int)$id.' ORDER BY vehicle_model_id')->fetch_all(MYSQLI_ASSOC),'vehicle_model_id'));
     check($post()[0]===303 && $count()===1 && !$links(1),'Create without compatibility');
     $selection=[1=>['1','3'],2=>['2']];
     $post(['compatibility'=>$selection]);
@@ -116,19 +116,19 @@ try {
     $post(['id'=>'2','compatibility'=>$selection]);
     $before=$links(2);
     $post(['id'=>'2','name'=>'Must rollback','compatibility'=>[1=>['2']]]);
-    check($links(2)===$before && $db->query('SELECT name FROM products WHERE id=2')->fetch_row()[0]==='Test product','Invalid edit rollback');
+    check($links(2)===$before && $db->query('SELECT name FROM san_pham WHERE id=2')->fetch_row()[0]==='Test product','Invalid edit rollback');
     $html=request('admin/product-form.php?id=2')[1];check(str_contains($html,'Must rollback'),'Form values retained on error');
     $post(['csrf_token'=>'bad','compatibility'=>$selection]);check($count()===2,'CSRF rejected');
     check(request('admin/save-product.php')[0]===405,'GET write rejected');
-    $db->query("CREATE TRIGGER fail_compat BEFORE INSERT ON product_vehicle_compatibility FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Isolated failure'");
+    $db->query("CREATE TRIGGER fail_compat BEFORE INSERT ON xe_tuong_thich FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Isolated failure'");
     $post(['compatibility'=>$selection]);check($count()===2,'Insert failure rolls back new product');
     $post(['id'=>'2','name'=>'Must rollback','compatibility'=>[1=>['1']]]);
-    check($links(2)===$before && $db->query('SELECT name FROM products WHERE id=2')->fetch_row()[0]==='Test product','Insert failure restores existing product and links');
+    check($links(2)===$before && $db->query('SELECT name FROM san_pham WHERE id=2')->fetch_row()[0]==='Test product','Insert failure restores existing product and links');
     $db->query('DROP TRIGGER fail_compat');
-    $db->query("UPDATE products SET image='existing.png' WHERE id=2");
+    $db->query("UPDATE san_pham SET image='existing.png' WHERE id=2");
     $post(['id'=>'2','compatibility'=>[1=>['3']]]);
-    check($db->query('SELECT image FROM products WHERE id=2')->fetch_row()[0]==='existing.png','Existing image retained');
-    $db->query("UPDATE vehicle_brands SET name='<script>alert(1)</script>' WHERE id=1");
+    check($db->query('SELECT image FROM san_pham WHERE id=2')->fetch_row()[0]==='existing.png','Existing image retained');
+    $db->query("UPDATE hang_xe SET name='<script>alert(1)</script>' WHERE id=1");
     $html=request('admin/product-form.php?id=2')[1];check(str_contains($html,'&lt;script&gt;')&&!str_contains($html,'<script>alert(1)</script>'),'Vehicle labels escaped');
     echo "Completed $checks compatibility checks. Live database untouched.\n";
 } finally {

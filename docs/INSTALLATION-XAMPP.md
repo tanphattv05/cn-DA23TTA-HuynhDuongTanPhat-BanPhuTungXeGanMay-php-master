@@ -17,26 +17,25 @@ Máy kiểm thử hiện không có GD; không tuyên bố đã chạy nhánh GD
 4. Giữ quyền ghi session PHP và scr/assets/images/products cho tài khoản chạy Apache.
    Không cấp khả năng thực thi script trong thư mục ảnh.
 5. Storefront dùng Bootstrap 5.3.3 và Bootstrap Icons 1.11.3 local trong scr/assets/vendor, không cần
-   internet; giữ nguyên thư mục này khi chép dự án (xem [giai đoạn 25.2](MVC-PHASE-25.2.md)).
+   internet; giữ nguyên thư mục này khi chép dự án (xem [giai đoạn 25.2](lich-su/MVC-PHASE-25.2.md)).
 
-Base URL hiện được dùng trong layout/middleware/index gốc theo đúng tên dự án nêu trên.
-Không có cấu hình URL tự phát hiện. Nếu đổi tên thư mục hoặc dùng virtual host, cần
-rà mọi base URL trong runtime và chạy lại test; tài liệu này giữ cấu hình hiện hành.
+Từ giai đoạn 58, base URL được tự suy ra từ vị trí thư mục (hằng `APP_BASE_URL` trong
+scr/backend/config/app.php, dùng qua `Authenticate::BASE_URL`); index.php gốc chuyển tương đối tới scr/.
+Đổi tên thư mục hoặc dùng virtual host không cần sửa mã PHP; chỉ 3 dòng ErrorDocument trong .htaccess và
+3 trang scr/errors/*.html ghi tên thư mục — xem [hướng dẫn cài đặt](HUONG-DAN-CAI-DAT.md), mục "Đổi tên thư mục".
 
 ## Database mới
 
 Với cài mới, trong phpMyAdmin tạo database trống tên phutung_xemay, charset utf8mb4,
-collation utf8mb4_general_ci. Import [database-schema.sql](database-schema.sql).
-File chỉ có 13 CREATE TABLE theo thứ tự khóa ngoại: categories, users, products, orders,
-order_details, favorites, product_reviews, shipping_addresses, vehicle_brands, vehicle_models,
-product_vehicle_compatibility, chat_conversations, chat_messages;
+collation utf8mb4_general_ci. Import [database-schema.sql](../database/database-schema.sql).
+File chỉ có 13 CREATE TABLE theo thứ tự khóa ngoại (tên bảng tiếng Việt từ giai đoạn 51): danh_muc, nguoi_dung,
+san_pham, don_hang, chi_tiet_don_hang, yeu_thich, danh_gia_san_pham, dia_chi_giao_hang, hang_xe, dong_xe,
+xe_tuong_thich, cuoc_tro_chuyen, tin_nhan;
 không có dữ liệu hoặc tài khoản mẫu, không tạo/drop database. Không import file này
 vào DB đang có dữ liệu. Nếu phục hồi hệ thống đang dùng, dùng backup riêng của chủ dự án.
-DB cũ chỉ có 5 bảng gốc: sao lưu rồi import một lần, theo thứ tự, các file còn thiếu trong
-docs/migrations (phase-18, phase-19, phase-21.2, phase-23, phase-24-chat,
-phase-26-remove-vehicle-years). File phase 26 dùng DELIMITER nên chạy bằng MySQL client (không qua
-tab Import), sau khi sao lưu: `D:\xampp\mysql\bin\mysql.exe -uroot phutung_xemay < docs\migrations\phase-26-remove-vehicle-years.sql`.
-Cài mới từ database-schema.sql đã có sẵn hai bảng chat; không import thêm phase-24-chat.sql.
+Chuyển dữ liệu đang chạy sang máy khác: trên máy cũ, phpMyAdmin → chọn phutung_xemay → Xuất; trên máy mới,
+tạo database trống phutung_xemay rồi Nhập file đó (xem HUONG-DAN-CAI-DAT.md, cách A). Các file migration cũ
+(giai đoạn 18–59) đã bỏ sau giai đoạn 59 vì database thật và database-schema.sql đã có đủ cấu trúc.
 
 Chỉnh bốn biến kết nối host, username, password, database tại
 scr/backend/config/database.php theo tài khoản DB do người cài quản lý. Đây là nguồn

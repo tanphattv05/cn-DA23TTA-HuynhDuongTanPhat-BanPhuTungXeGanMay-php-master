@@ -10,7 +10,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
 
             <p class="fs-5">
                 Mã đơn hàng của bạn là:
-                <strong class="receipt-number">#<?= (int) $orderId ?></strong>
+                <strong class="receipt-number"><?= htmlspecialchars(\MotoParts\App\Core\OrderCode::format((int) $orderId), ENT_QUOTES, 'UTF-8') ?></strong>
             </p>
 
             <p class="text-muted">

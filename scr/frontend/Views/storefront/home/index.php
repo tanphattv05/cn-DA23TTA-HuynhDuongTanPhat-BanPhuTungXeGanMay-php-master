@@ -23,6 +23,35 @@
             </div>
         </div>
     </section>
+    <?php
+    // "Sản phẩm mới" (phase 38): the 8 newest products from HomeController, shown with the catalog card.
+    // Links are relative to the site root (the card defaults to pages/).
+    $products = is_array($products ?? null) ? $products : [];
+    $productsError = (string) ($productsError ?? '');
+    $favoriteState = is_array($favoriteState ?? null) ? $favoriteState : [];
+    $cardPages = 'pages/'; $cardRoot = '';
+    ?>
+    <section id="new-products" class="home-new-products container" aria-labelledby="new-products-title">
+        <div class="section-heading">
+            <div><p class="eyebrow">VỪA CẬP NHẬT TẠI MOTOPARTS</p><h2 id="new-products-title">Sản phẩm mới</h2></div>
+            <a class="section-more-link" href="<?= $baseUrl ?>/pages/products.php">Xem tất cả sản phẩm<span class="section-more-arrow" aria-hidden="true">→</span></a>
+        </div>
+        <div class="row">
+            <?php if ($products): ?>
+            <?php foreach ($products as $product): ?>
+            <div class="col-xl-3 col-lg-4 col-sm-6 mb-4">
+                <?php require dirname(__DIR__, 3).'/includes/storefront/product-card.php'; ?>
+            </div>
+            <?php endforeach; ?>
+            <?php else: ?>
+            <div class="col-12"><div class="empty-state home-products-empty">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                <p class="mb-0"><?= $productsError !== '' ? htmlspecialchars($productsError, ENT_QUOTES, 'UTF-8') : 'Chưa có sản phẩm.' ?></p>
+            </div></div>
+            <?php endif; ?>
+        </div>
+    </section>
+    <?php unset($cardPages, $cardRoot); ?>
     <section class="benefits-section" aria-labelledby="benefits-title">
         <div class="container">
             <h2 id="benefits-title" class="visually-hidden">Mua sắm cùng MotoParts</h2>
@@ -34,10 +63,10 @@
         </div>
     </section>
     <section class="home-categories container" aria-labelledby="explore-title">
-        <div class="section-heading"><div><p class="eyebrow">CHĂM SÓC XE TỪ NHỮNG ĐIỀU NHỎ</p><h2 id="explore-title">Sẵn sàng cho chặng đường mới</h2></div><a href="<?= $baseUrl ?>/pages/products.php">Khám phá sản phẩm <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+        <div class="section-heading"><div><p class="eyebrow">CHĂM SÓC XE TỪ NHỮNG ĐIỀU NHỎ</p><h2 id="explore-title">Sẵn sàng cho chặng đường mới</h2></div></div>
         <div class="row g-4">
             <?php foreach ([['droplet','Bảo dưỡng định kỳ','Dầu nhớt và những chi tiết cần chăm sóc thường xuyên.'],['lightning-charge','Vận hành ổn định','Tìm hiểu phụ tùng điện, ắc quy và hệ thống đánh lửa.'],['disc','An tâm di chuyển','Chăm sóc lốp xe và các bộ phận phục vụ hành trình.']] as [$icon,$title,$text]): ?>
-            <div class="col-md-4"><article class="category-teaser"><i class="bi bi-<?= $icon ?>" aria-hidden="true"></i><h3><?= $title ?></h3><p><?= $text ?></p><a href="<?= $baseUrl ?>/pages/products.php">Xem danh sách phụ tùng <i class="bi bi-arrow-right" aria-hidden="true"></i></a></article></div>
+            <div class="col-md-4"><article class="category-teaser"><i class="bi bi-<?= $icon ?>" aria-hidden="true"></i><h3><?= $title ?></h3><p><?= $text ?></p></article></div>
             <?php endforeach; ?>
         </div>
     </section>

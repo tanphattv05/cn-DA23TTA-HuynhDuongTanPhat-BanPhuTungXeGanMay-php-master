@@ -42,6 +42,23 @@ final class FavoriteController
         return $state;
     }
 
+    // Home page (phase 38): the same state, read from the session as it is. The home page has never changed the
+    // session, so it does not refresh the signed-in user here; toggling a favorite still checks the account.
+    public static function sessionContext(array $productIds): array
+    {
+        $state = ['role'=>'guest', 'ids'=>[], 'token'=>'', 'error'=>''];
+        $user = $_SESSION['user'] ?? null;
+        $id = is_array($user) ? filter_var($user['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+        if (!$id || !in_array($user['role'] ?? null, ['customer', 'admin'], true)) return $state;
+        $state['role'] = $user['role'];
+        if ($state['role'] !== 'customer') return $state;
+        try {
+            $state['ids'] = $productIds ? self::model()->savedIds((int) $id, $productIds) : [];
+            $state['token'] = CartCsrf::token();
+        } catch (\Throwable $error) { $state['error'] = self::failure($error); }
+        return $state;
+    }
+
     public function index(): void
     {
         $user = self::customer();
@@ -60,7 +77,7 @@ final class FavoriteController
         } catch (\Throwable $exception) {
             http_response_code(503); $error = self::failure($exception);
         }
-        View::storefront('storefront/favorites/index', compact('products','error','flash','csrfToken','favoriteState'));
+        View::storefront('storefront/favorites/index', compact('products','error','flash','favoriteState'));
     }
 
     public function toggle(): void
@@ -80,12 +97,40 @@ final class FavoriteController
             if (!$model->exists($id)) Authenticate::error(404, 'Sản phẩm không còn tồn tại.');
             $model->set((int)$user['id'], $id, $operation === 'add');
             $_SESSION['favorite_flash'] = $operation === 'add' ? 'Đã lưu sản phẩm yêu thích.' : 'Đã bỏ sản phẩm yêu thích.';
+            $saved = true;
         } catch (\Throwable $exception) {
             $_SESSION['favorite_flash'] = self::failure($exception);
+            $saved = false;
         }
         // Only code-owned destinations. Ignore any posted URL or user_id.
-        $target = ($_POST['source'] ?? '') === 'product' ? 'product-detail.php?id='.$id : 'favorites.php';
-        header('Location: '.Authenticate::BASE_URL.'/pages/'.$target, true, 303);
+        // Phase 53: a heart on a card (catalog / home) only toggles the favorite: back to the same list at the same
+        // card, no flash (the heart shows the new state). If saving failed, the product page shows the message.
+        $source = $_POST['source'] ?? '';
+        $card = '#san-pham-'.$id;
+        if (in_array($source, ['catalog', 'home'], true) && $saved) unset($_SESSION['favorite_flash']);
+        $target = match (true) {
+            $source === 'catalog' && $saved => '/pages/products.php'.self::catalogQuery($_POST['return_query'] ?? null).$card,
+            $source === 'home' && $saved => '/index.php'.$card,
+            in_array($source, ['product', 'catalog', 'home'], true) => '/pages/product-detail.php?id='.$id,
+            default => '/pages/favorites.php',
+        };
+        header('Location: '.Authenticate::BASE_URL.$target, true, 303);
         exit;
+    }
+
+    // The catalog filters and page a card heart returns to (phase 53). Only these keys, string values re-encoded:
+    // the path stays pages/products.php whatever is posted.
+    private const CATALOG_KEYS = ['q', 'category', 'min_price', 'max_price', 'stock', 'sort', 'vehicle_brand', 'vehicle_model', 'page'];
+
+    private static function catalogQuery(mixed $raw): string
+    {
+        if (!is_string($raw) || strlen($raw) > 1000) return '';
+        parse_str($raw, $input);
+        $query = [];
+        foreach (self::CATALOG_KEYS as $key) {
+            $value = $input[$key] ?? null;
+            if (is_string($value) && $value !== '' && mb_check_encoding($value, 'UTF-8') && mb_strlen($value, 'UTF-8') <= 100) $query[$key] = $value;
+        }
+        return $query ? '?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '';
     }
 }

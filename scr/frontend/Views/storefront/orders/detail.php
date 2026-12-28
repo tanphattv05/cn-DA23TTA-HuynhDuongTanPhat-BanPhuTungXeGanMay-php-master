@@ -10,6 +10,7 @@
             Quay lại đơn hàng
         </a>
     <?php else: ?>
+        <?php $cancelPart = 'flash'; require dirname(__DIR__, 3) . '/includes/storefront/order-cancel.php'; ?>
         <?php
         $status = $order['status'];
         $statusLabel = $statusLabels[$status] ?? $status;
@@ -20,26 +21,28 @@
                     align-items-center flex-wrap gap-3 mb-4">
             <div>
                 <h1 class="mb-1">
-                    Đơn hàng #<?= (int) $order['id'] ?>
+                    Đơn hàng <?= htmlspecialchars(\MotoParts\App\Core\OrderCode::format((int) $order['id']), ENT_QUOTES, 'UTF-8') ?>
                 </h1>
 
                 <span class="text-muted">
                     Đặt lúc:
-                    <?= date(
-                        'd/m/Y H:i',
-                        strtotime($order['created_at'])
-                    ) ?>
+                    <?= \MotoParts\App\Core\DateFormat::dateTime($order['created_at']) ?>
                 </span>
             </div>
 
-            <span class="badge <?= htmlspecialchars($statusClass, ENT_QUOTES, 'UTF-8') ?> fs-6">
-                <?= htmlspecialchars(
-                    $statusLabel,
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
-            </span>
+            <div class="d-flex flex-column align-items-end gap-2 order-status-box">
+                <span class="badge <?= htmlspecialchars($statusClass, ENT_QUOTES, 'UTF-8') ?> fs-6">
+                    <?= htmlspecialchars(
+                        $statusLabel,
+                        ENT_QUOTES,
+                        'UTF-8'
+                    ) ?>
+                </span>
+                <?php // Phase 55: "Hủy đơn hàng" while pending; a note once the shop has confirmed. ?>
+                <?php $cancelOrder = $order; $cancelPart = 'button'; require dirname(__DIR__, 3) . '/includes/storefront/order-cancel.php'; ?>
+            </div>
         </div>
+        <?php $cancelPart = 'modal'; require dirname(__DIR__, 3) . '/includes/storefront/order-cancel.php'; ?>
 
         <div class="row g-4">
             <div class="col-lg-8">
@@ -54,32 +57,32 @@
                             <div class="d-flex align-items-center
                                         justify-content-between
                                         border-bottom py-3 gap-3 flex-wrap order-line">
+                                <?php
+                                // Phase 42: photo and name open the product while it is still in the shop. Name and
+                                // price are shown as before (the price is the one saved with the order).
+                                $lineName = htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8');
+                                $lineUrl = ($item['productUrl'] ?? null) !== null ? htmlspecialchars($item['productUrl'], ENT_QUOTES, 'UTF-8') : null;
+                                $lineLabel = 'Xem sản phẩm ' . $lineName;
+                                ?>
                                 <div class="d-flex align-items-center gap-3">
                                     <?php if ($item['imageUrl'] !== null): ?>
+                                    <?php if ($lineUrl !== null): ?><a class="order-line-image-link" href="<?= $lineUrl ?>" aria-label="<?= $lineLabel ?>"><?php endif; ?>
                                     <img
                                         src="<?= htmlspecialchars($item['imageUrl'], ENT_QUOTES, 'UTF-8') ?>"
-                                        alt="<?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= $lineName ?>"
                                         width="90"
                                         height="90"
                                         class="line-image">
+                                    <?php if ($lineUrl !== null): ?></a><?php endif; ?>
                                     <?php endif; ?>
 
                                     <div>
                                         <strong>
-                                            <?= htmlspecialchars(
-                                                $item['name'],
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            ) ?>
+                                            <?php if ($lineUrl !== null): ?><a class="order-line-name" href="<?= $lineUrl ?>" aria-label="<?= $lineLabel ?>"><?= $lineName ?></a><?php else: ?><?= $lineName ?><?php endif; ?>
                                         </strong>
 
                                         <div class="text-muted">
-                                            <?= number_format(
-                                                (float) $item['price'],
-                                                0,
-                                                ',',
-                                                '.'
-                                            ) ?> ₫
+                                            <?= \MotoParts\App\Core\Money::format($item['price']) ?>
                                             ×
                                             <?= (int) $item['quantity'] ?>
                                         </div>
@@ -87,12 +90,7 @@
                                 </div>
 
                                 <strong>
-                                    <?= number_format(
-                                        (float) $item['line_total'],
-                                        0,
-                                        ',',
-                                        '.'
-                                    ) ?> ₫
+                                    <?= \MotoParts\App\Core\Money::format($item['line_total']) ?>
                                 </strong>
                             </div>
                         <?php endforeach; ?>
@@ -101,12 +99,7 @@
                             <strong class="fs-5">Tổng cộng</strong>
 
                             <strong class="fs-5 text-danger">
-                                <?= number_format(
-                                    (float) $order['total'],
-                                    0,
-                                    ',',
-                                    '.'
-                                ) ?> ₫
+                                <?= \MotoParts\App\Core\Money::format($order['total']) ?>
                             </strong>
                         </div>
                     </div>

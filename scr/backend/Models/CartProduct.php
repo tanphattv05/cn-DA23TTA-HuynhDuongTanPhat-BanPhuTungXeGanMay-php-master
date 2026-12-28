@@ -23,7 +23,10 @@ final class CartProduct
         if (!$ids) return [];
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $statement = $this->connection->prepare(
-            'SELECT id, name, price, image, stock FROM products WHERE id IN (' . $placeholders . ') ORDER BY id'
+            // Phase 59: a hidden product (or one of a hidden category) is treated like a missing one, so the
+            // cart drops it and checkout refuses it.
+            'SELECT p.id, p.name, p.price, p.image, p.stock FROM san_pham p INNER JOIN danh_muc c ON c.id = p.category_id AND c.is_hidden = 0'
+            . ' WHERE p.is_hidden = 0 AND p.id IN (' . $placeholders . ') ORDER BY p.id'
         );
         $statement->bind_param(str_repeat('i', count($ids)), ...$ids);
         $statement->execute();

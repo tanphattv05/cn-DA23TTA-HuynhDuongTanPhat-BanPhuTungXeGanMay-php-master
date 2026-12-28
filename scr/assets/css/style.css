@@ -29,24 +29,33 @@
 .storefront-body .badge { padding:.55em .8em; line-height:1.35; white-space:normal; }
 /* Header and navbar */
 .storefront-body .storefront-header { background:#1d2025; color:#fff; }
+/* Phase 57: brand strip restored (rules as before phase 44.1). */
 .storefront-body .brand-strip { background:#121418; border-bottom:1px solid #34383f; font-size:.7rem; letter-spacing:.12em; padding:.55rem 0; }
 .storefront-body .brand-strip .container { display:flex; justify-content:space-between; gap:1rem; }
 .storefront-body .brand-strip span { color:#c2c6cd; letter-spacing:0; }
+/* Phase 44: the header sticks to the top; navbar-scroll.js slides it up while scrolling down and back on scrolling up.
+   Below the chat box (1040); the open menus live inside it. Anchors and the skip link stop below it. Reduced motion:
+   shown/hidden at once (this rule outranks the shared one further down). */
+html { scroll-padding-top:var(--mp-header-h, 0px); }
+.storefront-body .storefront-header { position:sticky; top:0; z-index:1020; transition:transform .2s ease; }
+.storefront-body .storefront-header.is-hidden { transform:translateY(-100%); }
+@media (prefers-reduced-motion:reduce) { .storefront-body .storefront-header { transition:none; } }
+/* An open collapsed menu (☰) taller than the screen scrolls inside itself instead of running off the stuck header. */
+@media (max-width:1199.98px) { .storefront-body .navbar-collapse { max-height:calc(100dvh - var(--mp-collapse-top, 0px)); overflow-y:auto; overscroll-behavior:contain; } }
 .storefront-body .navbar { padding:1.15rem 0; background-color:#1d2025; }
 .storefront-body .navbar-brand { color:#fff; font-size:1.6rem; letter-spacing:-.06em; display:flex; align-items:center; gap:.2rem; }
 .storefront-body .brand-icon { color:#ff6979; margin-right:.35rem; font-size:1.8rem; }
 .storefront-body .brand-accent { color:#ff6979; }
-.storefront-body .nav-link { color:#d5d8dd; padding:.6rem .7rem; border-radius:7px; font-size:.9rem; white-space:nowrap; }
-.storefront-body .nav-link:hover,.storefront-body .nav-link.active { color:#fff; background:#34383f; }
-.storefront-body .nav-link.active { box-shadow:inset 0 -3px #ef5265; }
-.storefront-body .nav-register { border:1px solid #737982; margin-left:.4rem; }
-.storefront-body .nav-greeting { color:#d5d8dd; max-width:160px; font-size:.8rem; overflow-wrap:anywhere; }
+/* Navbar items: plain text (no background, border or underline); hover, focus and an open menu only light
+   the text. Only the current page (aria-current="page", one item) gets the grey tab with the red bar. */
+.storefront-body .navbar .nav-link { color:#d5d8dd; padding:.6rem .7rem; border:0; border-radius:7px; background:transparent; box-shadow:none; font-size:.9rem; text-decoration:none; white-space:nowrap; }
+.storefront-body .navbar .nav-link:hover, .storefront-body .navbar .nav-link:focus-visible, .storefront-body .navbar .nav-link.show { color:#fff; }
+.storefront-body .navbar .nav-link[aria-current="page"] { color:#fff; background:#34383f; box-shadow:inset 0 -3px #ef5265; }
 .storefront-body .navbar :focus-visible { outline-color:#ffabb5; }
-.storefront-body .customer-account > .dropdown-toggle { background:transparent; text-decoration:none; }
-.storefront-body .customer-account > .dropdown-toggle:hover,
-.storefront-body .customer-account > .dropdown-toggle.active,
-.storefront-body .customer-account > .dropdown-toggle.show { background:#34383f; color:#fff; }
-.storefront-body .customer-account .dropdown-menu { min-width:13rem; max-width:100%; padding:.4rem; background:#fff; border:1px solid #e2e5e9; border-radius:10px; box-shadow:0 8px 24px #00000026; }
+/* "Tài khoản ▾" menu (phase 38.2): the greeting is shown whole (wraps, never cut with "…"). */
+.storefront-body .account-greeting { padding:.55rem .75rem .65rem; color:#4b5058; font-size:.88rem; line-height:1.4; overflow-wrap:anywhere; border-bottom:1px solid #eceef1; margin-bottom:.3rem; }
+.storefront-body .account-greeting strong { color:#202328; }
+.storefront-body .customer-account .dropdown-menu { min-width:14rem; max-width:100%; padding:.4rem; background:#fff; border:1px solid #e2e5e9; border-radius:10px; box-shadow:0 8px 24px #00000026; }
 .storefront-body .customer-account .dropdown-item { display:flex; align-items:center; gap:.6rem; padding:.65rem .75rem; color:#252930; border-radius:6px; text-decoration:none; white-space:normal; }
 .storefront-body .customer-account .dropdown-item i { flex-shrink:0; font-size:.95rem; }
 .storefront-body .customer-account .dropdown-item:hover,
@@ -54,55 +63,76 @@
 .storefront-body .customer-account .dropdown-item.active { background:#fff0f2; color:var(--mp-red-dark); }
 .storefront-body .customer-account :focus-visible { outline:2px solid var(--mp-red); outline-offset:2px; }
 /* Hero */
-/* Shared navbar search: second row below xxl, between brand and links above. */
+/* Shared navbar search: second row below xl, between brand and links above. */
 .storefront-body .navbar>.container { max-width:1440px; column-gap:1rem; }
 .storefront-body .navbar-search-group { flex:0 0 100%; min-width:0; max-width:100%; margin-top:.75rem; }
 .storefront-body .navbar-search { display:flex; min-width:0; border:1px solid #737982; border-radius:8px; background:#fff; }
-/* "Sản phẩm" dropdown (phase 25.1): categories, vehicle counts, scrollable on small screens. */
-.storefront-body .navbar-products > .dropdown-toggle { background:transparent; text-decoration:none; }
-.storefront-body .navbar-products > .dropdown-toggle.show { background:#34383f; color:#fff; }
-.storefront-body .navbar-products-menu { min-width:16rem; max-width:min(22rem, calc(100vw - 2rem)); padding:.4rem; background:#fff; border:1px solid #e2e5e9; border-radius:10px; box-shadow:0 8px 24px #00000026; }
-.storefront-body .navbar-products-menu .dropdown-item { display:block; padding:.6rem .75rem; color:#252930; border-radius:6px; text-decoration:none; white-space:normal; overflow-wrap:anywhere; }
-.storefront-body .navbar-products-menu .dropdown-item:hover,
-.storefront-body .navbar-products-menu .dropdown-item:focus,
-.storefront-body .navbar-products-menu .dropdown-item.active { background:#fff0f2; color:var(--mp-red-dark); }
-.storefront-body .navbar-products-menu .dropdown-item.active { font-weight:600; }
-.storefront-body .navbar-products-menu :focus-visible { outline:2px solid var(--mp-red); outline-offset:2px; }
-.storefront-body .navbar-products-menu .navbar-category-count { color:#6b7079; font-size:.9em; }
-.storefront-body .navbar-products-menu .dropdown-item.disabled.navbar-category-empty { color:#8a9099; opacity:.6; cursor:not-allowed; }
-.storefront-body .navbar-products-menu a.navbar-category-empty { opacity:.75; }
-/* Phase 26: nested levels (Theo hãng xe → hãng → dòng → loại phụ tùng; Theo loại phụ tùng). */
-.storefront-body .navbar-submenu { position:relative; }
-.storefront-body .navbar-submenu-menu { display:none; list-style:none; margin:0; padding:0; }
-.storefront-body .navbar-submenu-menu.show { display:block; }
-.storefront-body .navbar-products-menu .navbar-submenu-toggle { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
-.storefront-body .navbar-products-menu .navbar-submenu-toggle::after { content:"\F285"; font-family:"bootstrap-icons"; font-size:.75em; line-height:1; transition:transform .15s ease; }
-.storefront-body .navbar-products-menu .navbar-submenu-toggle[aria-expanded="true"] { background:#fff0f2; color:var(--mp-red-dark); }
-.storefront-body .navbar-products-menu .navbar-submenu-current { font-weight:600; }
-@media (min-width:1400px) {
-  .storefront-body .navbar-submenu-menu { position:absolute; top:-.4rem; left:100%; z-index:1001; min-width:15rem; max-width:20rem; padding:.4rem; margin-left:.4rem; background:#fff; border:1px solid #e2e5e9; border-radius:10px; box-shadow:0 8px 24px #00000026; }
-  .storefront-body .navbar-submenu-menu.navbar-submenu-start { left:auto; right:100%; margin-left:0; margin-right:.4rem; }
-  .storefront-body .navbar-submenu-menu.navbar-submenu-start > li > .navbar-submenu-toggle::after { transform:rotate(180deg); }
-  /* Only the last levels scroll: a scrolling level would clip the level opened beside it. */
-  .storefront-body .navbar-submenu-leaf { max-height:70vh; overflow-y:auto; overscroll-behavior:contain; }
+/* "Sản phẩm" menu (phase 32): brand tabs over a grid of models. Classes prefixed pm-, menu only. */
+.storefront-body .pm { --pm-red:var(--mp-red); --pm-red-dark:var(--mp-red-dark); --pm-ink:#202328; --pm-line:#e3e5e9; --pm-hover:#f3f4f6;
+  padding:0; color:var(--pm-ink); background:#fff; border:1px solid var(--pm-line); border-radius:12px; box-shadow:0 10px 28px #10131a1f; }
+.storefront-body .pm :focus-visible { outline:2px solid var(--pm-red); outline-offset:2px; }
+.storefront-body .pm-tabs { display:flex; gap:.25rem; padding:0 .75rem; border-bottom:1px solid var(--pm-line); overflow-x:auto; scrollbar-width:none; }
+.storefront-body .pm-tabs::-webkit-scrollbar { display:none; }
+.storefront-body .pm-tab { flex:0 0 auto; display:inline-flex; align-items:center; min-height:44px; padding:0 .8rem; border-bottom:2px solid transparent; margin-bottom:-1px; color:#4b5058; font-weight:600; text-decoration:none; }
+.storefront-body .pm-tab:hover { color:var(--pm-ink); }
+.storefront-body .pm-tab[aria-selected="true"] { color:var(--pm-red-dark); border-bottom-color:var(--pm-red); }
+.storefront-body .pm-tab:focus-visible { outline-offset:-2px; }
+.storefront-body .pm-panel { padding:.85rem .75rem; }
+.storefront-body .pm-panel[hidden] { display:none; }
+.storefront-body .pm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:0; padding:0; list-style:none; }
+.storefront-body .pm-model { display:flex; align-items:center; min-height:44px; padding:.4rem .7rem; border:1px solid var(--pm-line); border-radius:8px; color:var(--pm-ink); font-size:.92rem; line-height:1.25; text-decoration:none; overflow-wrap:anywhere; }
+.storefront-body a.pm-model:hover { background:var(--pm-hover); color:var(--pm-red-dark); }
+.storefront-body .pm-model.is-current { border-color:var(--pm-red); color:var(--pm-red-dark); font-weight:650; box-shadow:inset 0 0 0 1px var(--pm-red); }
+.storefront-body .pm-model.is-disabled { color:#8a9099; opacity:.6; cursor:not-allowed; }
+.storefront-body .pm-empty { margin:0; padding:.5rem 0; color:#6b7079; }
+.storefront-body .pm-foot { display:flex; justify-content:flex-end; padding:.5rem .75rem; border-top:1px solid var(--pm-line); }
+.storefront-body .pm-all-link { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 .5rem; color:var(--pm-red); font-size:.92rem; font-weight:400; text-decoration:none; }
+.storefront-body .pm-all-link:hover, .storefront-body .pm-all-link:focus-visible, .storefront-body .pm-all-link.is-active { color:var(--pm-red-dark); text-decoration:none; }
+.storefront-body .pm-all-arrow { display:inline-block; transition:transform .15s ease; }
+.storefront-body .pm-all-link:hover .pm-all-arrow, .storefront-body .pm-all-link:focus-visible .pm-all-arrow { transform:translateX(3px); }
+@media (prefers-reduced-motion:reduce) { .storefront-body .pm-all-arrow { transition:none; } }
+@media (min-width:576px) and (max-width:1199.98px) {
+  .storefront-body .pm-grid { grid-template-columns:repeat(auto-fill,minmax(10rem,1fr)); }
 }
-@media (max-width:1399.98px) {
-  .storefront-body .navbar-products-menu { max-width:100%; max-height:60vh; overflow-y:auto; overscroll-behavior:contain; box-shadow:none; }
-  .storefront-body .navbar-submenu-menu { margin:.15rem 0 .35rem .75rem; padding-left:.5rem; border-left:2px solid #f3c6cd; }
-  .storefront-body .navbar-products-menu .navbar-submenu-toggle::after { transform:rotate(90deg); }
-  .storefront-body .navbar-products-menu .navbar-submenu-toggle[aria-expanded="true"]::after { transform:rotate(-90deg); }
+@media (min-width:1200px) {
+  .storefront-body .navbar > .container { position:relative; }
+  .storefront-body .navbar-products { position:static; }
+  .storefront-body .navbar .pm { position:absolute; top:calc(100% + .6rem); right:.75rem; left:auto; width:600px; margin:0; }
+  .storefront-body .pm-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .storefront-body .pm-model { min-height:40px; }
 }
+@media (max-width:1199.98px) {
+  /* Inside the collapsed navbar: the panel never widens it; the tabs scroll sideways. */
+  .storefront-body .navbar .pm { max-width:100%; contain:inline-size; }
+}
+/* Catalog: part type chips above the products (one scrollable row). */
+.storefront-body .category-chips { margin:0 0 1rem; }
+.storefront-body .category-chips ul { display:flex; gap:.5rem; margin:0; padding:.15rem 0 .35rem; list-style:none; overflow-x:auto; scrollbar-width:thin; }
+.storefront-body .category-chip { display:inline-flex; align-items:center; min-height:40px; padding:0 1rem; border:1px solid #d6d9de; border-radius:999px; background:#fff; color:#202328; font-size:.92rem; white-space:nowrap; text-decoration:none; }
+.storefront-body .category-chip:hover { border-color:var(--mp-red); color:var(--mp-red-dark); }
+.storefront-body .category-chip.is-current { border-color:#f3c3ca; background:#fff1f3; color:var(--mp-red-dark); font-weight:650; }
+/* Product detail (phase 34): "Thêm vào giỏ hàng" (outline) left, "Mua ngay" (brand red) right, same size. */
+.storefront-body .purchase-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; max-width:32rem; }
+.storefront-body .purchase-actions .btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:48px; padding:.55rem .9rem; border:2px solid var(--mp-red); border-radius:8px; font-weight:650; }
+.storefront-body .purchase-add { background:#fff; color:var(--mp-red); }
+.storefront-body .purchase-add:hover, .storefront-body .purchase-add:focus-visible { background:#fff1f3; color:var(--mp-red-dark); border-color:var(--mp-red-dark); }
+.storefront-body .purchase-buy { background:var(--mp-red); color:#fff; }
+.storefront-body .purchase-buy:hover, .storefront-body .purchase-buy:focus-visible { background:var(--mp-red-dark); color:#fff; border-color:var(--mp-red-dark); }
+.storefront-body .purchase-actions .btn:disabled { opacity:.45; }
+@media (max-width:359.98px) { .storefront-body .purchase-actions { grid-template-columns:1fr; } }
 .storefront-body .navbar-search input { flex:1; min-width:0; width:100%; padding:.65rem .8rem; border:0; border-radius:8px 0 0 8px; background:#fff; color:#202328; font:inherit; font-size:.9rem; }
 .storefront-body .navbar-search input::placeholder { color:#62666d; opacity:1; }
 .storefront-body .navbar-search button { flex:0 0 44px; border:0; border-radius:0 7px 7px 0; background:var(--mp-red); color:#fff; }
 .storefront-body .navbar-search button:hover { background:var(--mp-red-dark); }
 .storefront-body .navbar-search:focus-within { box-shadow:0 0 0 3px #ffabb5; }
 .storefront-body .navbar-search :focus-visible { outline:3px solid #ffabb5; outline-offset:3px; }
-@media (min-width:1400px) {
-    .storefront-body .navbar-search-group { flex:1 1 360px; min-width:360px; max-width:520px; margin:0; }
-    .storefront-body .navbar-collapse { flex:0 1 auto; }
-    .storefront-body .nav-greeting { max-width:72px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media (min-width:1200px) {
+    /* Text items on one row from 1200px: the search box gives way first (360–520px, down to 220px at 1200). */
+    .storefront-body .navbar-search-group { flex:1 1 360px; min-width:220px; max-width:520px; margin:0; }
+    .storefront-body .navbar-collapse { flex:0 0 auto; }
+    .storefront-body .navbar-nav { flex-wrap:nowrap; }
     .storefront-body .navbar .nav-link { padding-right:.5rem; padding-left:.5rem; font-size:.85rem; }
+    .storefront-body .customer-account .dropdown-menu { max-width:min(20rem, calc(100vw - 2rem)); }
 }
 .storefront-body .home-hero { background:linear-gradient(115deg,#191c21,#30343c); color:#fff; padding:5rem 0; position:relative; }
 .storefront-body .eyebrow { color:var(--mp-red-dark); font-size:.72rem; font-weight:750; letter-spacing:.12em; margin-bottom:1rem; }
@@ -126,6 +156,13 @@
 .storefront-body .home-categories { padding-top:4rem; padding-bottom:4rem; }
 .storefront-body .section-heading { display:flex; justify-content:space-between; align-items:end; gap:1.5rem; flex-wrap:wrap; margin-bottom:2rem; }
 .storefront-body .section-heading>a { font-weight:650; }
+/* Home "Sản phẩm mới" (phase 38); "Xem tất cả sản phẩm →" looks like the menu link of phase 32.2: no underline. */
+.storefront-body .home-new-products { padding-top:3.5rem; padding-bottom:2.5rem; }
+.storefront-body .section-heading>.section-more-link { display:inline-flex; align-items:center; gap:4px; min-height:44px; color:var(--mp-red); font-size:.95rem; font-weight:400; text-decoration:none; }
+.storefront-body .section-more-link:hover, .storefront-body .section-more-link:focus-visible { color:var(--mp-red-dark); text-decoration:none; }
+.storefront-body .section-more-arrow { display:inline-block; transition:transform .15s ease; }
+.storefront-body .section-more-link:hover .section-more-arrow, .storefront-body .section-more-link:focus-visible .section-more-arrow { transform:translateX(3px); }
+.storefront-body .home-products-empty p { color:var(--mp-muted); }
 .storefront-body .category-teaser { padding:2rem; background:#fff; border:1px solid var(--mp-line); border-radius:var(--mp-radius); height:100%; }
 .storefront-body .category-teaser>i { color:var(--mp-red); font-size:2rem; display:block; margin-bottom:1.3rem; }
 .storefront-body .category-teaser p { color:var(--mp-muted); font-size:.95rem; }
@@ -172,19 +209,38 @@
 .storefront-body .product-card { transition:transform .2s,box-shadow .2s; }
 .storefront-body .product-card-image { position:relative; }
 .storefront-body .product-card .product-card-image .card-img-top { padding-right:54px; }
-.storefront-body .product-card-favorite { position:absolute; top:10px; right:10px; }
+.storefront-body .product-card-favorite { position:absolute; top:10px; right:10px; z-index:2; }
 .storefront-body .favorite-icon-button { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:0; border:1px solid #e2e5e9; border-radius:50%; background:#fff; color:#737982; box-shadow:0 2px 8px #00000014; text-decoration:none; transition:background-color .18s,transform .18s; }
 .storefront-body .favorite-icon-button:hover { background:#fff0f2; color:var(--mp-red); transform:scale(1.05); }
 .storefront-body .favorite-icon-button:focus-visible { outline:2px solid var(--mp-red); outline-offset:2px; }
 .storefront-body .favorite-icon-button:disabled { opacity:.5; cursor:not-allowed; }
 .storefront-body .product-card:hover { transform:translateY(-4px); box-shadow:0 16px 30px #20232814; }
 .storefront-body .product-card .card-img-top { height:240px; object-fit:contain; padding:1.5rem; background:#fff; border-bottom:1px solid #f0f1f3; }
-.storefront-body .product-card .card-title { font-size:1.1rem; line-height:1.45; margin-bottom:1rem; }
-.storefront-body .product-card small { color:var(--mp-muted); font-weight:600; }
+.storefront-body .product-card-category { color:var(--mp-muted); font-size:.875em; font-weight:600; }
 .storefront-body .product-price { font-size:1.65rem; font-weight:800; color:var(--mp-red-dark); }
+/* The one product card (phase 41, catalog / home / favorites since 42.1): photo and name link to the product; the
+   name keeps at most 2 lines (full name in title). No cart button since phase 42.2. */
+.storefront-body .product-card-image-link { display:block; }
+.storefront-body .product-card-name { font-size:1.1rem; line-height:1.45; margin:.35rem 0 .6rem; }
+.storefront-body .product-card-name-link { display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.9em; color:var(--mp-ink); text-decoration:none; overflow-wrap:anywhere; }
+.storefront-body .product-card-name-link:hover, .storefront-body .product-card-name-link:focus-visible { color:var(--mp-red-dark); }
+.storefront-body .product-card-stock { color:var(--mp-muted); }
+/* Phase 53: a click anywhere on the card opens the product (the name link is a Bootstrap .stretched-link covering the
+   card); the heart above (z-index 2) only toggles the favorite. Keyboard focus on the name link outlines the card. */
+.storefront-body .product-card { position:relative; cursor:pointer; }
+@supports selector(:has(*)) {
+    .storefront-body .product-card:focus-within:has(.product-card-name-link:focus-visible) { outline:3px solid var(--mp-red); outline-offset:3px; box-shadow:0 16px 30px #20232814; }
+    .storefront-body .product-card .product-card-name-link:focus-visible { outline:none; }
+}
 /* Product detail */
 .storefront-body .product-photo { background:#fff; border:1px solid var(--mp-line); border-radius:var(--mp-radius); min-height:300px; display:grid; place-items:center; padding:2rem; }
 .storefront-body .product-photo img { width:100%; height:400px; object-fit:contain; }
+/* Product photo: click opens the large photo in a modal. */
+.storefront-body .product-zoom { display:block; width:100%; padding:0; border:0; background:none; cursor:zoom-in; }
+.storefront-body .product-zoom:focus-visible { outline:3px solid var(--mp-red); outline-offset:4px; border-radius:.5rem; }
+.storefront-body .product-zoom-full { display:flex; align-items:center; justify-content:center; background:#fff; overflow:auto; }
+.storefront-body .product-zoom-full img { width:100%; max-width:900px; height:auto; max-height:80vh; object-fit:contain; }
+@media (max-width:767.98px) { .storefront-body .product-zoom-full img { max-height:none; } }
 .storefront-body .product-copy { background:#fff; border-radius:var(--mp-radius); padding:2rem; border:1px solid var(--mp-line); }
 .storefront-body .product-description { padding:1.2rem 0; border-top:1px solid var(--mp-line); }
 .storefront-body .quantity-field { max-width:160px; }
@@ -196,15 +252,31 @@
 .storefront-body .auth-card .card-body { padding:2.5rem; }
 .storefront-body .auth-mark { display:grid; place-items:center; width:52px; height:52px; margin:0 auto 1.2rem; background:#fbecef; color:var(--mp-red); border-radius:14px; font-size:1.5rem; }
 /* Cart */
-.storefront-body .table-responsive { background:#fff; border:1px solid var(--mp-line); border-radius:var(--mp-radius); margin-bottom:1.5rem; }
+/* position:relative (phase 42.2): screen-reader-only labels in the table are position:absolute; without a positioned
+   box they escaped its sideways scroll and widened the whole page on phones (cart at 390px: 656px wide). */
+.storefront-body .table-responsive { position:relative; background:#fff; border:1px solid var(--mp-line); border-radius:var(--mp-radius); margin-bottom:1.5rem; }
 .storefront-body .table { margin:0; --bs-table-color:var(--mp-ink); }
 .storefront-body .table>thead { --bs-table-bg:#eef0f3; --bs-table-color:#383d45; }
 .storefront-body .table>:not(caption)>*>* { padding:1.1rem; border-color:var(--mp-line); }
 .storefront-body .table th { font-size:.85rem; white-space:nowrap; }
 .storefront-body .cart-table { min-width:760px; }
-.storefront-body .cart-table td:first-child { min-width:260px; max-width:420px; }
-.storefront-body .cart-table th:nth-child(3) { width:150px; }
+/* Phase 42.2: the hidden caption (screen readers) stays a table caption, 1px high with a -1px margin. At the bottom
+   (Bootstrap caption-side) it stuck 1px out of the box, and the sideways-scroll box then showed its own vertical
+   scrollbar. At the top that pixel overflows upwards, which never scrolls: the box is exactly as tall as the table. */
+.storefront-body .table-responsive > .table > caption.visually-hidden { caption-side:top; }
+.storefront-body .cart-table td:nth-child(2) { min-width:260px; max-width:420px; }
+.storefront-body .cart-table th:nth-child(4) { width:150px; }
+/* Phase 62: tick column (which lines go to checkout). */
+.storefront-body .cart-table .cart-select { width:48px; }
+.storefront-body .cart-table .cart-select .form-check-input { width:1.25rem; height:1.25rem; margin:0; cursor:pointer; }
 .storefront-body .line-image { object-fit:contain; background:#fff; flex-shrink:0; border-radius:8px; }
+/* Order detail (phase 42), cart and checkout (42.2): the photo and the name of a product open its page. Name stays bold,
+   no underline, brand red on hover; the photo gets a light border on hover. Keyboard focus keeps its outline. */
+.storefront-body .order-line-name { color:inherit; font-weight:inherit; text-decoration:none; }
+.storefront-body .order-line-name:hover, .storefront-body .order-line-name:focus-visible { color:var(--mp-red-dark); text-decoration:none; }
+.storefront-body .order-line-image-link { display:inline-flex; flex-shrink:0; border-radius:8px; cursor:pointer; }
+.storefront-body .order-line-image-link .line-image { border:1px solid transparent; transition:border-color .15s; }
+.storefront-body .order-line-image-link:hover .line-image { border-color:#d5d9de; }
 .storefront-body .cart-actions { display:flex; flex-wrap:wrap; gap:.75rem; }
 /* Checkout */
 .storefront-body .checkout-summary { position:sticky; top:1.5rem; border-top:4px solid var(--mp-red); }
@@ -217,7 +289,17 @@
 .storefront-body .receipt-number { display:block; font-size:2rem; color:var(--mp-ink); }
 /* Orders: status labels continue to come from the shared backend metadata. */
 .storefront-body .orders-table { min-width:760px; }
+/* Order code, date, total, status and buttons stay on one line (the table scrolls sideways on narrow screens). */
+.storefront-body .orders-table td:nth-child(-n+2), .storefront-body .orders-table td:nth-child(4), .storefront-body .orders-table .badge, .storefront-body .orders-table .btn { white-space:nowrap; overflow-wrap:normal; word-break:normal; }
 .storefront-body .order-line { min-width:0; }
+/* Address book: two cards with the same header band; saved addresses as one list. */
+.storefront-body .address-back { display:inline-flex; align-items:center; gap:.35rem; color:var(--mp-muted); text-decoration:none; }
+.storefront-body .address-back:hover { color:var(--mp-red-dark); text-decoration:underline; }
+.storefront-body .address-title { font-size:1.15rem; }
+.storefront-body .address-item { padding:1.15rem 1.5rem; }
+.storefront-body .address-line { display:flex; gap:.55rem; color:#4b5058; }
+.storefront-body .address-line > .bi { color:var(--mp-muted); flex:0 0 auto; }
+.storefront-body .address-default { background:#fff1f3; color:var(--mp-red-dark); border:1px solid #f3c3ca; font-size:.75rem; font-weight:650; padding:.3em .65em; }
 .storefront-body .order-line>div { min-width:0; }
 .storefront-body .badge.bg-primary { background-color:#414a59 !important; }
 .storefront-body .badge.bg-info { background-color:#e2e6ed !important; }
@@ -227,18 +309,27 @@
 .storefront-body .empty-state h2 { font-size:1.3rem; }
 /* Footer */
 .storefront-body .storefront-footer { background:#1d2025; color:#bfc4ce; padding:3.5rem 0 0; font-size:.9rem; }
-.storefront-body .footer-brand { color:#fff; font-size:1.65rem; font-weight:750; text-decoration:none; }
-.storefront-body .storefront-footer h2 { font-size:1rem; color:#fff; margin-bottom:1rem; }
+/* Brand and the 3 column headings share one 2rem band, centred, so they line up across the footer. */
+.storefront-body .footer-brand { color:#fff; font-size:1.65rem; font-weight:750; text-decoration:none; display:inline-flex; align-items:center; gap:.4rem; min-height:2rem; line-height:1; }
+.storefront-body .storefront-footer h2 { font-size:1rem; color:#fff; margin-bottom:1rem; display:flex; align-items:center; min-height:2rem; line-height:1.2; }
 .storefront-body .footer-links li { margin-bottom:.65rem; }
 .storefront-body .footer-links a { color:#d7dbe2; text-decoration:none; }
 .storefront-body .footer-links a:hover { color:#fff; text-decoration:underline; }
 .storefront-body .storefront-footer :focus-visible { outline-color:#ffabb5; }
+/* Footer "Liên hệ" (phase 56): icon column + text that wraps on phones */
+.storefront-body .footer-contact li { display:flex; gap:.6rem; align-items:flex-start; margin-bottom:.65rem; overflow-wrap:anywhere; }
+.storefront-body .footer-contact li > .bi { color:#fff; flex:0 0 auto; line-height:1.5; }
+.storefront-body .footer-contact a { color:#d7dbe2; }
+.storefront-body .footer-contact a:hover { color:#fff; }
 .storefront-body .footer-bottom { border-top:1px solid #3e434c; padding:1.25rem 0; margin-top:2rem; font-size:.8rem; }
+/* Phase 57: on phones (≤ 576px) the brand strip stays on one line; a very narrow screen ends the slogan with "…". */
+@media (max-width:575.98px) { .storefront-body .brand-strip .container { white-space:nowrap; } .storefront-body .brand-strip span { overflow:hidden; text-overflow:ellipsis; min-width:0; } }
 /* Utilities */
 .storefront-body .form-section-title { font-size:1.25rem; }
 .storefront-body .money { white-space:nowrap; }
 /* Responsive and reduced motion */
-@media (max-width:1399.98px) { .storefront-body .navbar-collapse { padding-top:1rem; } .storefront-body .nav-greeting { max-width:none; padding:.7rem; } .storefront-body .nav-register { margin:0; } .storefront-body .navbar-nav { gap:.2rem; } }
+@media (max-width:1199.98px) { .storefront-body .navbar-collapse { padding-top:1rem; } .storefront-body .navbar-nav { gap:.2rem; }
+  .storefront-body .customer-account .dropdown-menu { box-shadow:none; } }
 @media (max-width:767.98px) { .storefront-body .home-hero { padding:3rem 0; } .storefront-body .hero-machine { max-width:280px; } .storefront-body .machine-ring i { font-size:8rem; } .storefront-body .brand-strip span { max-width:65%; text-align:right; } .storefront-body .product-photo img { height:280px; } .storefront-body .card-body,.storefront-body .auth-card .card-body,.storefront-body .product-copy { padding:1.5rem; } .storefront-body .checkout-summary { position:static; } .storefront-body .checkout-actions>.btn,.storefront-body .cart-actions>.btn { flex:1 1 auto; } .storefront-body .home-categories { padding-top:3rem; padding-bottom:3rem; } }
 @media (prefers-reduced-motion:reduce) { .storefront-body *, .storefront-body *::before,.storefront-body *::after { transition:none; scroll-behavior:auto; } .storefront-body .product-card:hover { transform:none; } }
 /* Phase 24: customer chat widget */

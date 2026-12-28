@@ -1,5 +1,6 @@
 // Focused event tests; no browser or database needed.
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const money = fs.readFileSync('scr/assets/js/money.js', 'utf8');
 const source = fs.readFileSync('scr/assets/js/catalog-price-range.js', 'utf8');
 let checks = 0;
 function fixture(a, b, min = '', max = '') {
@@ -9,7 +10,8 @@ function fixture(a, b, min = '', max = '') {
     }
     nodes['catalog-price-range'].dataset = {min:a,max:b};
     nodes['catalog-min'].value=min; nodes['catalog-max'].value=max;
-    vm.runInNewContext(source, {document:{getElementById:id=>nodes[id]}, Intl});
+    const context = vm.createContext({document:{getElementById:id=>nodes[id]}, Intl});
+    vm.runInContext(money, context); vm.runInContext(source, context);
     return {nodes, move(id,value){nodes[id].value=String(value);nodes[id].events.input();}};
 }
 function check(value) { assert.ok(value); checks++; }
@@ -18,7 +20,7 @@ check(f.nodes['price-low'].min===100 && f.nodes['price-high'].max===3500001);
 check(f.nodes['catalog-min'].value==='' && f.nodes['catalog-max'].value==='');
 f.move('price-low',200000); f.move('price-high',900000);
 check(String(f.nodes['catalog-min'].value)==='200000' && String(f.nodes['catalog-max'].value)==='900000');
-check(f.nodes['price-low-label'].textContent==='200.000 ₫');
+check(f.nodes['price-low-label'].textContent==='200.000 ₫' && f.nodes['price-low']['aria-valuetext']==='200.000 ₫');
 f.move('price-low',1000000);check(f.nodes['price-low'].value===f.nodes['price-high'].value);
 f.move('price-high',100);check(f.nodes['price-high'].value===f.nodes['price-low'].value);
 f=fixture('100','1000','300','300');check(Number(f.nodes['price-low'].value)===300 && Number(f.nodes['price-high'].value)===300);

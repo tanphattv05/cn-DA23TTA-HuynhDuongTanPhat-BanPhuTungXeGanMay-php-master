@@ -32,7 +32,6 @@ final class ChatService
     public static function present(array $row, string $viewer, string $customerName = 'Khách hàng'): array
     {
         $fromStore = $row['sender_role'] === 'admin';
-        $time = strtotime((string) $row['created_at']);
         return [
             'id' => (int) $row['id'],
             'from' => $fromStore ? 'admin' : 'customer',
@@ -40,7 +39,7 @@ final class ChatService
             // Admin identities are never exposed to customers.
             'name' => $fromStore ? self::STORE_NAME : ($viewer === 'customer' ? 'Bạn' : $customerName),
             'body' => (string) $row['body'],
-            'time' => $time ? date('H:i d/m/Y', $time) : '',
+            'time' => \MotoParts\App\Core\DateFormat::dateTime((string) $row['created_at']),
         ];
     }
 

@@ -12,7 +12,7 @@
         </div>
 
         <strong>
-            &copy; <?= date('Y') ?> MotoParts
+            &copy; <?= \MotoParts\App\Core\DateFormat::year() ?> MotoParts
         </strong>
     </footer>
 
@@ -25,6 +25,8 @@
 </script>
 
 <script src="<?= $assetUrl ?>/js/adminlte.js"></script>
+<script src="<?= $baseUrl ?>/assets/js/date-input.js?v=<?= hash_file('sha256', dirname(__DIR__, 3) . '/assets/js/date-input.js') ?>"></script>
+<script src="<?= $baseUrl ?>/assets/js/form-validation-vi.js?v=<?= hash_file('sha256', dirname(__DIR__, 3) . '/assets/js/form-validation-vi.js') ?>" defer></script>
 
 </body>
 </html>

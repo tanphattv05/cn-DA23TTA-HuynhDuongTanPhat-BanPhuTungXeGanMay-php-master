@@ -23,9 +23,9 @@ foreach (['categories.php','category-form.php','save-category.php'] as $entry) {
     [$status,,$headers] = request('admin/' . $entry);
     check($status === 302 && str_contains($headers,'/scr/pages/login.php'), 'Legacy MVC entry requires admin authentication: ' . $entry);
 }
-$before = $db->query('SELECT id,name,description FROM categories ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+$before = $db->query('SELECT id,name,description FROM danh_muc ORDER BY id')->fetch_all(MYSQLI_ASSOC);
 check(request('admin/save-category.php',['id'=>'','name'=>'Unauthorized MVC'])[0] === 302, 'Anonymous MVC POST denied');
-check($before === $db->query('SELECT id,name,description FROM categories ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Anonymous MVC POST does not write');
+check($before === $db->query('SELECT id,name,description FROM danh_muc ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Anonymous MVC POST does not write');
 $cookie = $originalCookie;
 foreach (['index','form'] as $template) {
     $source = file_get_contents($app . '/frontend/Views/admin/categories/' . $template . '.php');

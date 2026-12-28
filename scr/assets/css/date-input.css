@@ -1,0 +1,4 @@
+/* Date box dd/mm/yyyy (phase 36): the native date input only serves the browser picker and stays invisible. */
+.date-field { position: relative; }
+.date-field-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.date-field [data-date-button] { min-width: 44px; }

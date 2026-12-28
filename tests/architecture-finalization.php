@@ -23,10 +23,10 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app.'/fro
 }
 // Verify the install artifact before executing anything, then import only into
 // a uniquely named empty database. Never run its DDL on the application DB.
-$schemaSql = file_get_contents($root . '/docs/database-schema.sql');
+$schemaSql = file_get_contents($root . '/database/database-schema.sql');
 $schemaBody = preg_replace('/^--[^\r\n]*(?:\r?\n|$)/m', '', $schemaSql);
 // Five core tables plus migrations 18, 19, 21.2, 23 and 24, in foreign-key order.
-$schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','product_vehicle_compatibility','chat_conversations','chat_messages'];
+$schemaTables = ['danh_muc','nguoi_dung','san_pham','don_hang','chi_tiet_don_hang','yeu_thich','danh_gia_san_pham','dia_chi_giao_hang','hang_xe','dong_xe','xe_tuong_thich','cuoc_tro_chuyen','tin_nhan'];
 preg_match_all('/CREATE TABLE `(' . implode('|', $schemaTables) . ')` \([\s\S]*?\) ENGINE=InnoDB[^;]*;/',$schemaBody,$schemaParts,PREG_SET_ORDER);
 $schemaOrder = array_column($schemaParts, 1);
 check($schemaOrder === $schemaTables, 'Schema has only thirteen dependency-ordered tables');

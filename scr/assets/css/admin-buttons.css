@@ -1,0 +1,140 @@
+/* Admin buttons (phase 38). One set for every Admin page, readable in AdminLTE's light and dark colour
+   modes (data-bs-theme on <html>, from the system setting). Bootstrap's own button variables drive the
+   hover, active and focus states; the vendor AdminLTE files are not changed.
+   - .admin-btn-primary   main action (Lưu, Lọc, Tìm kiếm, Thêm mới, Gửi): solid brand red, white text.
+   - .admin-btn-secondary other actions (Xem chi tiết, Sửa, Quay lại, Xóa bộ lọc): light 1px border.
+   - .admin-btn-danger    delete: clear red border and red text, solid red on hover.
+   Only a really disabled button is faded. */
+:root {
+    --admin-btn-red: #c62032;
+    --admin-btn-red-hover: #a31526;
+    --admin-btn-red-active: #871020;
+    --admin-btn-secondary-color: #212529;
+    --admin-btn-secondary-border: #5c636a;
+    --admin-btn-secondary-hover-bg: #e9ecef;
+    --admin-btn-danger-color: #a61e2c;
+    --admin-btn-danger-hover-bg: #a61e2c;
+}
+[data-bs-theme="dark"] {
+    --admin-btn-secondary-color: #f1f3f5;
+    --admin-btn-secondary-border: #adb5bd;
+    --admin-btn-secondary-hover-bg: rgba(255, 255, 255, .14);
+    --admin-btn-danger-color: #ff8f9a;
+    --admin-btn-danger-hover-bg: #a61e2c;
+}
+
+.btn.admin-btn-primary,
+.btn.admin-btn-secondary,
+.btn.admin-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-height: 40px;
+    padding: .45rem 1rem;
+    font-size: .9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    border-width: 1px;
+    white-space: nowrap;
+}
+.btn.btn-sm.admin-btn-primary,
+.btn.btn-sm.admin-btn-secondary,
+.btn.btn-sm.admin-btn-danger {
+    min-height: 36px;
+    padding: .35rem .8rem;
+    font-size: .875rem;
+}
+
+.btn.admin-btn-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--admin-btn-red);
+    --bs-btn-border-color: var(--admin-btn-red);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--admin-btn-red-hover);
+    --bs-btn-hover-border-color: var(--admin-btn-red-hover);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-btn-red-active);
+    --bs-btn-active-border-color: var(--admin-btn-red-active);
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: var(--admin-btn-red);
+    --bs-btn-disabled-border-color: var(--admin-btn-red);
+    --bs-btn-focus-shadow-rgb: 198, 32, 50;
+}
+
+.btn.admin-btn-secondary {
+    --bs-btn-color: var(--admin-btn-secondary-color);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--admin-btn-secondary-border);
+    --bs-btn-hover-color: var(--admin-btn-secondary-color);
+    --bs-btn-hover-bg: var(--admin-btn-secondary-hover-bg);
+    --bs-btn-hover-border-color: var(--admin-btn-secondary-color);
+    --bs-btn-active-color: var(--admin-btn-secondary-color);
+    --bs-btn-active-bg: var(--admin-btn-secondary-hover-bg);
+    --bs-btn-active-border-color: var(--admin-btn-secondary-color);
+    --bs-btn-disabled-color: var(--admin-btn-secondary-color);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--admin-btn-secondary-border);
+    --bs-btn-focus-shadow-rgb: 173, 181, 189;
+}
+
+.btn.admin-btn-danger {
+    --bs-btn-color: var(--admin-btn-danger-color);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--admin-btn-danger-color);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--admin-btn-danger-hover-bg);
+    --bs-btn-hover-border-color: var(--admin-btn-danger-hover-bg);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-btn-red-active);
+    --bs-btn-active-border-color: var(--admin-btn-red-active);
+    --bs-btn-focus-shadow-rgb: 198, 32, 50;
+}
+
+/* Keyboard focus: a visible outline in both colour modes. */
+.btn.admin-btn-primary:focus-visible,
+.btn.admin-btn-secondary:focus-visible,
+.btn.admin-btn-danger:focus-visible {
+    outline: 3px solid var(--admin-btn-secondary-border);
+    outline-offset: 2px;
+}
+
+/* A really disabled button: faded, not clickable (give the reason in title). */
+.btn.admin-btn-primary:disabled, .btn.admin-btn-primary.disabled,
+.btn.admin-btn-secondary:disabled, .btn.admin-btn-secondary.disabled,
+.btn.admin-btn-danger:disabled, .btn.admin-btn-danger.disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* Buttons side by side in a form: at least 8px apart. */
+.admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+/* Phase 59: admin pagination as separate rounded boxes ("1 2 3 .. 110 →"); the current page is solid red. */
+.pagination.admin-pagination {
+    gap: .4rem;
+    align-items: center;
+    --bs-pagination-color: var(--admin-btn-secondary-color);
+    --bs-pagination-bg: transparent;
+    --bs-pagination-border-color: var(--admin-btn-secondary-border);
+    --bs-pagination-hover-color: var(--admin-btn-secondary-color);
+    --bs-pagination-hover-bg: var(--admin-btn-secondary-hover-bg);
+    --bs-pagination-hover-border-color: var(--admin-btn-secondary-border);
+    --bs-pagination-active-color: #fff;
+    --bs-pagination-active-bg: var(--admin-btn-red);
+    --bs-pagination-active-border-color: var(--admin-btn-red);
+}
+.pagination.admin-pagination .page-item .page-link {
+    min-width: 2.6rem;
+    text-align: center;
+    margin-left: 0;
+    border-radius: .4rem;
+}
+.pagination.admin-pagination .admin-pagination-gap span {
+    padding: 0 .1rem;
+    color: var(--admin-btn-secondary-color);
+}

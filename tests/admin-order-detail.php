@@ -4,19 +4,19 @@ if (PHP_SAPI !== 'cli' || !isset($db, $live, $app)) {
 }
 $orderChecksStart = $checks;
 // Replace only the earlier minimal fixture in the temporary test database.
-$db->query('RENAME TABLE order_details TO historical_price_fixture');
-$schema = $live->query('SHOW CREATE TABLE order_details')->fetch_row()[1];
+$db->query('RENAME TABLE chi_tiet_don_hang TO historical_price_fixture');
+$schema = $live->query('SHOW CREATE TABLE chi_tiet_don_hang')->fetch_row()[1];
 $db->query(preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema));
 function fixture_order($owner, string $status = 'pending', string $total = '24.98', ?string $note = null): int {
     global $db;
-    $stmt = $db->prepare('INSERT INTO orders(user_id,fullname,phone,address,note,total,status) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $db->prepare('INSERT INTO don_hang(user_id,fullname,phone,address,note,total,status) VALUES (?, ?, ?, ?, ?, ?, ?)');
     $name = 'Recipient <script>test</script>';
     $phone = '0901234567';
     $address = "Saved address\n<em>building</em>";
     $stmt->bind_param('issssss', $owner, $name, $phone, $address, $note, $total, $status);
     $stmt->execute();
     $id = $db->insert_id;
-    $stmt = $db->prepare('INSERT INTO order_details(order_id,product_id,quantity,price) VALUES (?,1,2,12.34),(?,2,3,0.10)');
+    $stmt = $db->prepare('INSERT INTO chi_tiet_don_hang(order_id,product_id,quantity,price) VALUES (?,1,2,12.34),(?,2,3,0.10)');
     $stmt->bind_param('ii', $id, $id);
     $stmt->execute();
     return $id;
@@ -30,24 +30,25 @@ function order_test_options(string $html): array {
 }
 function order_test_stock(): array {
     global $db;
-    return $db->query('SELECT id,stock FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+    return $db->query('SELECT id,stock FROM san_pham ORDER BY id')->fetch_all(MYSQLI_ASSOC);
 }
 function order_test_status(int $id): string {
     global $db;
-    return $db->query('SELECT status FROM orders WHERE id=' . $id)->fetch_row()[0];
+    return $db->query('SELECT status FROM don_hang WHERE id=' . $id)->fetch_row()[0];
 }
 $registered = fixture_order(2, 'pending', '24.98', '<b>Saved note</b>');
 $guest = fixture_order(null);
 $stateIds = [];
 foreach (['pending','confirmed','shipping','completed','cancelled'] as $state) $stateIds[$state] = fixture_order(2, $state);
-$db->query("UPDATE products SET name='Renamed <b>product</b>',price=9999.99 WHERE id=1");
+$db->query("UPDATE san_pham SET name='Renamed <b>product</b>',price=9999.99 WHERE id=1");
 $beforeStock = order_test_stock();
-$beforeOrders = $db->query('SELECT id,status,total FROM orders ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+$beforeOrders = $db->query('SELECT id,status,total FROM don_hang ORDER BY id')->fetch_all(MYSQLI_ASSOC);
 [$status,$html] = request('admin/order-detail.php?id=' . $registered);
 check($status === 200 && str_contains($html,'customer-detail.php?id=2'), 'Registered order links to admin customer');
 check(str_contains($html,'Recipient &lt;script&gt;test&lt;/script&gt;') && str_contains($html,'Saved address') && str_contains($html,'&lt;b&gt;Saved note&lt;/b&gt;'), 'Order recipient snapshot and note escaped');
-check(str_contains($html,'Renamed &lt;b&gt;product&lt;/b&gt;') && str_contains($html,'12,34 ₫') && str_contains($html,'24,68 ₫') && str_contains($html,'0,30 ₫') && !str_contains($html,'9.999,99'), 'Historical prices and decimal line amounts independent of current price');
-check(str_contains($html,'24,98 ₫') && !str_contains($html,'alert-warning'), 'Exact decimal total matches without float discrepancy');
+// Phase 35: prices use Money::format, "12 ₫" = digits, no decimals, no-break space (U+00A0), "₫".
+check(str_contains($html,'Renamed &lt;b&gt;product&lt;/b&gt;') && str_contains($html,'<td>12 ₫</td>') && str_contains($html,'<td>25 ₫</td>') && str_contains($html,'<td>0 ₫</td>') && !str_contains($html,'10.000 ₫') && !preg_match('/\d,\d\d\s*₫/u',$html), 'Historical prices and line amounts (12.34, 24.68, 0.30 rounded) independent of current price');
+check(str_contains($html,'<dd class="col-sm-9">25 ₫</dd>') && str_contains($html,'Tổng các dòng sản phẩm: 25 ₫') && !str_contains($html,'alert-warning'), 'Exact decimal total matches without float discrepancy (24.98 shown as 25 ₫)');
 check(str_contains($html,'<img src='), 'Existing product image displayed');
 check(str_contains($html,'action="update-order.php"') && str_contains($html,'name="return_to" value="detail"') && str_contains($html,'name="csrf_token"'), 'Detail uses existing endpoint and CSRF');
 [$status,$html] = request('admin/order-detail.php?id=' . $guest);
@@ -65,29 +66,30 @@ foreach (['','abc','0','-1','2147483648','999999','1.5'] as $badId) {
     check($status === 404 && str_contains($html,'app-sidebar') && str_contains($html,'Quay lại danh sách đơn'), 'Layout 404: ' . $badId);
 }
 check(request('admin/order-detail.php')[0] === 404 && request('admin/order-detail.php?id%5B%5D=1')[0] === 404, 'Missing and array IDs rejected');
-check($beforeStock === order_test_stock() && $beforeOrders === $db->query('SELECT id,status,total FROM orders ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'GET detail never changes orders or stock');
+check($beforeStock === order_test_stock() && $beforeOrders === $db->query('SELECT id,status,total FROM don_hang ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'GET detail never changes orders or stock');
 check(str_contains(request('admin/orders.php')[1], 'order-detail.php?id=' . $registered), 'Order list links to admin detail');
 $index = request('admin/index.php')[1];
 check(substr_count($index,'>Xem chi tiết</a>') === 10 && str_contains($index,'order-detail.php?id=' . $guest), 'Dashboard ten latest orders link to detail');
 $customerHtml = request('admin/customer-detail.php?id=2')[1];
 check(str_contains($customerHtml,'href="order-detail.php?id=' . $registered), 'Customer history links to admin detail');
-$db->query('UPDATE orders SET total=25.00 WHERE id=' . $guest);
+$db->query('UPDATE don_hang SET total=25.00 WHERE id=' . $guest);
 $html = request('admin/order-detail.php?id=' . $guest)[1];
-check(str_contains($html,'alert-warning') && str_contains($html,'25,00 ₫') && str_contains($html,'24,98 ₫'), 'Mismatch displays stored and calculated totals');
-check($db->query('SELECT total FROM orders WHERE id=' . $guest)->fetch_row()[0] === '25.00', 'Mismatch does not silently alter total');
+// Stored 25.00 and calculated 24.98 both round to "25 ₫"; the exact comparison still raises the warning.
+check(str_contains($html,'alert-warning') && str_contains($html,'<dd class="col-sm-9">25 ₫</dd>') && str_contains($html,'Tổng các dòng sản phẩm: 25 ₫'), 'Mismatch (25.00 vs 24.98) still warns; both totals displayed');
+check($db->query('SELECT total FROM don_hang WHERE id=' . $guest)->fetch_row()[0] === '25.00', 'Mismatch does not silently alter total');
 // Broken-reference fixtures are permitted only on this isolated DB connection.
 $db->query('SET FOREIGN_KEY_CHECKS=0');
 try {
     $missingAccount = fixture_order(999999);
     $missingProduct = fixture_order(null, 'pending', '25.98');
-    $db->query('INSERT INTO order_details(order_id,product_id,quantity,price) VALUES (' . $missingProduct . ',999999,1,1.00)');
+    $db->query('INSERT INTO chi_tiet_don_hang(order_id,product_id,quantity,price) VALUES (' . $missingProduct . ',999999,1,1.00)');
 } finally {
     $db->query('SET FOREIGN_KEY_CHECKS=1');
 }
 [$status,$html] = request('admin/order-detail.php?id=' . $missingAccount);
 check($status === 200 && str_contains($html,'Không còn tài khoản khách hàng') && !str_contains($html,'href="customer-detail.php'), 'Missing account does not break detail');
 [$status,$html] = request('admin/order-detail.php?id=' . $missingProduct);
-check($status === 200 && str_contains($html,'Sản phẩm không còn trong hệ thống (#999999)') && !str_contains($html,'alert-warning'), 'LEFT JOIN retains missing product and historical amount');
+check($status === 200 && str_contains($html,'Sản phẩm không còn trong hệ thống (SP999999)') && !str_contains($html,'alert-warning'), 'LEFT JOIN retains missing product and historical amount');
 $adminCookie = $cookie;
 $cookie = $temp . '/anonymous-order-detail.txt';
 check(request('admin/order-detail.php?id=' . $registered)[0] === 302, 'Anonymous detail denied');
@@ -110,7 +112,7 @@ check(str_contains(request('admin/order-detail.php?id=' . $registered)[1],'Khôn
 check($status === 303 && str_contains($headers,'order-detail.php?id=' . $registered) && order_test_status($registered) === 'cancelled', 'Cancel succeeds and returns to same order');
 $afterStock = order_test_stock();
 check((int)$afterStock[0]['stock'] === (int)$beforeStock[0]['stock']+2 && (int)$afterStock[1]['stock'] === (int)$beforeStock[1]['stock']+3, 'Cancellation restores exact quantities');
-check(str_contains(request('admin/order-detail.php?id=' . $registered)[1],'Đã cập nhật đơn hàng #'), 'Success flash shown on detail');
+check(str_contains(request('admin/order-detail.php?id=' . $registered)[1],'Đã cập nhật đơn hàng DH'), 'Success flash shown on detail');
 request('admin/update-order.php',$post);
 check($afterStock === order_test_stock() && order_test_status($registered) === 'cancelled', 'Repeated cancellation never restores stock twice');
 foreach (['confirmed','shipping','completed'] as $next) {
@@ -131,7 +133,7 @@ unset($fromList['return_to']);
 check(str_contains(request('admin/update-order.php',$fromList)[2],'/scr/admin/orders.php'), 'Existing list form returns to list');
 check(request('admin/update-order.php')[0] === 303 && $afterStock === order_test_stock(), 'GET update endpoint does not write');
 $rollbackId = fixture_order(2);
-$db->query("CREATE TRIGGER order_update_failure BEFORE UPDATE ON orders FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='private error'");
+$db->query("CREATE TRIGGER order_update_failure BEFORE UPDATE ON don_hang FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='private error'");
 try {
     request('admin/update-order.php',array_replace($post,['order_id'=>(string)$rollbackId]));
     check(order_test_status($rollbackId) === 'pending' && $afterStock === order_test_stock(), 'Failure after stock restoration rolls back entire transaction');

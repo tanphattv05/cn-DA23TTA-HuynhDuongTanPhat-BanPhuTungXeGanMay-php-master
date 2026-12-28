@@ -20,9 +20,10 @@ final class Favorite
 
     public function products(int $userId): array
     {
-        return $this->rows('SELECT p.id, p.name, p.price, p.image, p.stock
-            FROM favorites f INNER JOIN products p ON p.id = f.product_id
-            WHERE f.user_id = ? ORDER BY f.id DESC', 'i', [$userId]);
+        // Phase 42.1: category and brand too, so the favorites card shows the same lines as the catalog card.
+        return $this->rows('SELECT p.id, p.name, p.price, p.image, p.stock, p.brand, c.name AS category_name
+            FROM yeu_thich f INNER JOIN san_pham p ON p.id = f.product_id INNER JOIN danh_muc c ON c.id = p.category_id
+            WHERE f.user_id = ? AND p.is_hidden = 0 AND c.is_hidden = 0 ORDER BY f.id DESC', 'i', [$userId]);
     }
 
     public function savedIds(int $userId, array $ids): array
@@ -30,20 +31,21 @@ final class Favorite
         if (!$ids) return [];
         $marks = implode(',', array_fill(0, count($ids), '?'));
         return array_map('intval', array_column($this->rows(
-            'SELECT product_id FROM favorites WHERE user_id = ? AND product_id IN ('.$marks.')',
+            'SELECT product_id FROM yeu_thich WHERE user_id = ? AND product_id IN ('.$marks.')',
             str_repeat('i', count($ids)+1), array_merge([$userId], $ids)), 'product_id'));
     }
 
     public function exists(int $productId): bool
     {
-        return (bool) $this->rows('SELECT id FROM products WHERE id = ?', 'i', [$productId]);
+        // Phase 59: a hidden product cannot be saved (same as a missing one).
+        return (bool) $this->rows('SELECT p.id FROM san_pham p INNER JOIN danh_muc c ON c.id = p.category_id WHERE p.id = ? AND p.is_hidden = 0 AND c.is_hidden = 0', 'i', [$productId]);
     }
 
     // Desired state, not an inverted toggle: repeated POSTs cannot undo an add.
     public function set(int $userId, int $productId, bool $saved): void
     {
         $this->rows($saved
-            ? 'INSERT INTO favorites (user_id, product_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id'
-            : 'DELETE FROM favorites WHERE user_id = ? AND product_id = ?', 'ii', [$userId, $productId]);
+            ? 'INSERT INTO yeu_thich (user_id, product_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = id'
+            : 'DELETE FROM yeu_thich WHERE user_id = ? AND product_id = ?', 'ii', [$userId, $productId]);
     }
 }

@@ -1,6 +1,8 @@
 <?php
 namespace MotoParts\App\Controllers\Storefront;
 use MotoParts\App\Core\AuthCsrf;
+use MotoParts\App\Core\Password;
+use MotoParts\App\Core\Phone;
 use MotoParts\App\Core\View;
 use MotoParts\App\Middleware\Authenticate;
 use MotoParts\App\Models\Profile;
@@ -40,7 +42,9 @@ final class ProfileController
                 $_SESSION['profile_old'] = array_map(static fn($v) => mb_substr($v, 0, 101, 'UTF-8'), $data);
                 if ($data['fullname'] === '' || mb_strlen($data['fullname'], 'UTF-8') > 100) throw new \DomainException('Họ tên bắt buộc, tối đa 100 ký tự.');
                 if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || strlen($data['email']) > 100) throw new \DomainException('Email không hợp lệ.');
-                if (!preg_match('/\A[0-9]{9,11}\z/', $data['phone'])) throw new \DomainException('Số điện thoại phải có từ 9 đến 11 chữ số.');
+                $phone = Phone::normalize($data['phone']);
+                if ($phone === null) throw new \DomainException(Phone::MESSAGE);
+                $data['phone'] = $phone;
                 $model->update($this->user['id'], $data);
                 Authenticate::current();
                 unset($_SESSION['profile_old']);
@@ -49,8 +53,8 @@ final class ProfileController
                 $current = $_POST['current_password'] ?? null;
                 $next = $_POST['new_password'] ?? null;
                 if (!is_string($current) || $current === '' || strlen($current) > 72 || str_contains($current, "\0")) throw new \DomainException('Mật khẩu hiện tại không hợp lệ.');
-                if (!is_string($next) || strlen($next) < 6 || strlen($next) > 72 || str_contains($next, "\0")) throw new \DomainException('Mật khẩu mới phải dài từ 6 đến 72 byte và không chứa ký tự null.');
-                if ($next !== ($_POST['password_confirm'] ?? null)) throw new \DomainException('Xác nhận mật khẩu mới không khớp.');
+                // The current password is only verified (an older one may be outside the new rule).
+                $next = Password::validateNew($next, $_POST['password_confirm'] ?? null);
                 $model->changePassword($this->user['id'], $current, $next);
                 session_regenerate_id(true);
                 unset($_SESSION['auth_csrf_token'], $_SESSION['profile_old']);

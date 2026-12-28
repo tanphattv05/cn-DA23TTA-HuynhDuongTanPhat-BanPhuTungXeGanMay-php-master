@@ -74,8 +74,8 @@
     }
 
     function handleError(result) {
-        if (result.status === 401) { stop('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại để chat.'); return true; }
-        if (result.status === 403 && !result.data.error) { stop('Bạn không có quyền sử dụng chat.'); return true; }
+        if (result.status === 401) { stop('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại để nhắn tin.'); return true; }
+        if (result.status === 403 && !result.data.error) { stop('Bạn không có quyền sử dụng chức năng nhắn tin.'); return true; }
         if (result.status === 403) { stop(result.data.error); return true; }
         return false;
     }

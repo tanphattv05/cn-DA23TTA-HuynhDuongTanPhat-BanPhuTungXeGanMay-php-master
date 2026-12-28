@@ -8,20 +8,22 @@ function checkStock($ok) { global $checks; if(!$ok) throw new RuntimeException('
 try {
     $live->query("CREATE DATABASE `$name` CHARACTER SET utf8mb4"); $created=true;
     $db=new mysqli($host,$username,$password,$name); $db->set_charset('utf8mb4');
-    foreach(['categories','products','users','orders'] as $table) $db->query($live->query('SHOW CREATE TABLE '.$table)->fetch_row()[1]);
+    foreach(['danh_muc','san_pham','nguoi_dung','don_hang'] as $table) $db->query($live->query('SHOW CREATE TABLE '.$table)->fetch_row()[1]);
     $model=new \MotoParts\App\Models\Dashboard($db);
     $stats=$model->statistics();
-    checkStock((int)$stats['out_of_stock_count']===0 && (int)$stats['low_stock_count']===0 && !$model->restockProducts());
-    $db->query("INSERT INTO categories(id,name) VALUES(1,'Fixture')");
-    $insert=$db->prepare('INSERT INTO products(category_id,name,price,stock) VALUES(1,?,10,?)');
+    checkStock((int)$stats['out_of_stock_count']===0 && (int)$stats['low_stock_count']===0);
+    $db->query("INSERT INTO danh_muc(id,name) VALUES(1,'Fixture')");
+    $insert=$db->prepare('INSERT INTO san_pham(category_id,name,price,stock) VALUES(1,?,10,?)');
     foreach([6,5,1,0,0,2,3,4,1,5,2,0,6] as $i=>$stock) { $label='Fixture '.$i; $insert->bind_param('si',$label,$stock); $insert->execute(); }
     $stats=$model->statistics();
     checkStock((int)$stats['out_of_stock_count']===3);
     checkStock((int)$stats['low_stock_count']===8);
-    $rows=$model->restockProducts(); checkStock(count($rows)===10);
-    checkStock(array_map('intval',array_column($rows,'stock'))===[0,0,0,1,1,2,2,3,4,5]);
-    $expected=$db->query('SELECT id FROM products WHERE stock BETWEEN 0 AND 5 ORDER BY stock,id LIMIT 10')->fetch_all(MYSQLI_ASSOC);
-    checkStock(array_map('intval',array_column($rows,'id'))===array_map('intval',array_column($expected,'id')));
+    // The dashboard keeps only the two counters; the restock table (and its query) was removed.
+    checkStock(!method_exists($model,'restockProducts'));
+    $view=file_get_contents(dirname(__DIR__).'/scr/frontend/Views/admin/dashboard/index.php');
+    $controller=file_get_contents(dirname(__DIR__).'/scr/backend/Controllers/Admin/DashboardController.php');
+    checkStock(!str_contains($view,'Sản phẩm cần nhập thêm') && !str_contains($view,'restockProducts') && !str_contains($controller,'restockProducts'));
+    checkStock(str_contains($view,"\$stats['out_of_stock_count']") && str_contains($view,"\$stats['low_stock_count']") && str_contains($view,'Product::LOW_STOCK_LIMIT'));
     foreach([0=>'bg-danger',1=>'bg-warning text-dark',5=>'bg-warning text-dark',6=>'bg-success'] as $stock=>$class) checkStock(\MotoParts\App\Models\Product::stockBadge($stock)[1]===$class);
     checkStock(\MotoParts\App\Models\Product::stockBadge(null)[1]==='bg-secondary');
     checkStock((string)$stats['revenue']==='0.00' || (string)$stats['revenue']==='0');

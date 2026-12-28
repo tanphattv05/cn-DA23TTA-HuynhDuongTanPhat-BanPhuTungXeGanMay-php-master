@@ -51,15 +51,16 @@ try {
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
     // Copy every existing table structure except the chat tables (tested before/after migration).
+    // Phase 56: the chat tables are cuoc_tro_chuyen / tin_nhan since the phase 51 rename.
     $tables = array_column($live->query('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"')->fetch_all(), 0);
-    $pending = array_values(array_filter($tables, static fn($t) => !str_starts_with($t, 'chat_')));
+    $pending = array_values(array_filter($tables, static fn($t) => !in_array($t, ['cuoc_tro_chuyen', 'tin_nhan'], true)));
     $db->query('SET FOREIGN_KEY_CHECKS=0');
     foreach ($pending as $table) {
         $schema = $live->query('SHOW CREATE TABLE `' . $table . '`')->fetch_row()[1];
         $db->query(preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema));
     }
     $db->query('SET FOREIGN_KEY_CHECKS=1');
-    $db->query("INSERT INTO users (id,fullname,email,password,phone,role) VALUES
+    $db->query("INSERT INTO nguoi_dung (id,fullname,email,password,phone,role) VALUES
         (1,'Admin Secret Name','admin@test.invalid','unused','0900000001','admin'),
         (2,'Khách <b>A</b>','alpha@test.invalid','unused','0900000002','customer'),
         (3,'Customer Beta','beta@test.invalid','unused','0900000003','customer'),
@@ -111,12 +112,12 @@ try {
     $alphaToken = $chatToken($home);
     check(strlen($alphaToken) === 64, 'Widget form carries the existing auth CSRF token');
     [$status, $json] = api('pages/chat.php');
-    check($status === 503 && ($json['unavailable'] ?? false) === true && str_contains($json['error'], 'Chức năng chat chưa khả dụng'), 'Before migration: messages endpoint 503 friendly');
+    check($status === 503 && ($json['unavailable'] ?? false) === true && str_contains($json['error'], 'Chức năng nhắn tin chưa khả dụng'), 'Before migration: messages endpoint 503 friendly');
     [$status, $json] = api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => 'Hello']);
     check($status === 503 && ($json['unavailable'] ?? false) === true, 'Before migration: send endpoint 503 friendly');
     as_user('admin', 1);
     [$status, $html] = request('admin/messages.php');
-    check($status === 503 && str_contains($html, 'Chức năng chat chưa khả dụng') && str_contains($html, 'app-sidebar'), 'Before migration: Admin inbox 503 with layout');
+    check($status === 503 && str_contains($html, 'Chức năng nhắn tin chưa khả dụng') && str_contains($html, 'app-sidebar'), 'Before migration: Admin inbox 503 with layout');
     [$status, $html] = request('admin/index.php');
     check($status === 200 && str_contains($html, 'admin/messages.php') && preg_match('/id="admin-chat-badge"[^>]*hidden/', $html), 'Before migration: dashboard works, sidebar link without badge');
     $log = file_get_contents($temp . '/server.log');
@@ -124,15 +125,18 @@ try {
 
     // ---- Migration creates exactly two empty tables.
     $tablesBefore = (int) $db->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')->fetch_row()[0];
-    $db->multi_query(file_get_contents($root . '/docs/migrations/phase-24-chat.sql'));
+    // Add the two tables exactly as database/database-schema.sql defines them (migration files removed after phase 59).
+    require_once $root . '/tests/fixtures/schema-table.php';
+    $chatMigration = schema_table_sql($root, 'cuoc_tro_chuyen') . "\n" . schema_table_sql($root, 'tin_nhan');
+    $db->multi_query($chatMigration);
     do { if ($r = $db->store_result()) $r->free(); } while ($db->more_results() && $db->next_result());
     $tablesAfter = (int) $db->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')->fetch_row()[0];
-    check($tablesAfter === $tablesBefore + 2 && $count('chat_conversations') === 0 && $count('chat_messages') === 0, 'Migration adds two empty chat tables only');
+    check($tablesAfter === $tablesBefore + 2 && $count('cuoc_tro_chuyen') === 0 && $count('tin_nhan') === 0, 'Migration adds two empty chat tables only');
 
     // ---- Permissions.
     $actor = 'guest'; request('chat-session.php?id=0');
     [$status, $html] = request('index.php');
-    check($status === 200 && str_contains($html, 'data-chat-state="guest"') && str_contains($html, 'Đăng nhập để chat với cửa hàng') && !str_contains($html, 'chat-widget.js'), 'Guest sees login prompt, no chat script');
+    check($status === 200 && str_contains($html, 'data-chat-state="guest"') && str_contains($html, 'Đăng nhập để nhắn tin với cửa hàng') && !str_contains($html, 'chat-widget.js'), 'Guest sees login prompt, no chat script');
     [$status, $json, $headers] = api('pages/chat.php');
     check($status === 401 && ($json['login'] ?? false) === true && stripos($headers, 'application/json') !== false, 'Guest messages endpoint 401 JSON');
     check(api('actions/chat.php', ['operation' => 'send', 'body' => 'x'])[0] === 401, 'Guest send endpoint 401');
@@ -157,26 +161,26 @@ try {
     foreach ([['csrf_token' => 'bad'], ['csrf_token' => null], ['csrf_token' => ['x']]] as $bad) {
         $payload = array_replace(['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => 'CSRF probe'], $bad);
         if ($bad['csrf_token'] === null) unset($payload['csrf_token']);
-        check(api('actions/chat.php', $payload)[0] === 403 && $count('chat_messages') === 0, 'CSRF rejects ' . json_encode($bad));
+        check(api('actions/chat.php', $payload)[0] === 403 && $count('tin_nhan') === 0, 'CSRF rejects ' . json_encode($bad));
     }
     foreach (['empty' => '', 'spaces' => " \n\t ", 'too long' => str_repeat('á', 1001), 'bad utf8' => "abc\xff", 'control only' => "\x01\x02"] as $label => $body) {
         [$status, $json] = api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => $body]);
-        check($status === 422 && is_string($json['error'] ?? null) && $count('chat_messages') === 0, 'Invalid message rejected: ' . $label);
+        check($status === 422 && is_string($json['error'] ?? null) && $count('tin_nhan') === 0, 'Invalid message rejected: ' . $label);
     }
-    check(api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => ['x']])[0] === 422 && $count('chat_messages') === 0, 'Array body rejected');
+    check(api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => ['x']])[0] === 422 && $count('tin_nhan') === 0, 'Array body rejected');
     check(api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'drop'])[0] === 400, 'Unknown operation rejected');
 
     // ---- Sending: ownership from session, one conversation per customer.
     [$status, $json] = api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => str_repeat('á', 1000), 'user_id' => '3', 'conversation_id' => '99']);
     check($status === 201 && $json['message']['mine'] === true && $json['message']['name'] === 'Bạn' && mb_strlen($json['message']['body']) === 1000, 'Exactly 1000 characters accepted');
-    $alphaConversation = (int) $db->query('SELECT id FROM chat_conversations WHERE user_id=2')->fetch_row()[0];
-    check($count('chat_conversations') === 1 && (int) $db->query('SELECT user_id FROM chat_conversations')->fetch_row()[0] === 2, 'Posted user/conversation IDs ignored; session owner used');
+    $alphaConversation = (int) $db->query('SELECT id FROM cuoc_tro_chuyen WHERE user_id=2')->fetch_row()[0];
+    check($count('cuoc_tro_chuyen') === 1 && (int) $db->query('SELECT user_id FROM cuoc_tro_chuyen')->fetch_row()[0] === 2, 'Posted user/conversation IDs ignored; session owner used');
     $xss = "  <script>alert(1)</script><img src=x onerror=alert(2)>\r\nDòng 2  ";
     [$status, $json] = api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => $xss]);
     $xssId = (int) $json['message']['id'];
     check($status === 201 && $json['message']['body'] === "<script>alert(1)</script><img src=x onerror=alert(2)>\nDòng 2", 'Body trimmed, newlines normalized, stored as plain text');
     api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => 'Câu hỏi thứ ba']);
-    check($count('chat_conversations') === 1 && (int) $db->query("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=$alphaConversation AND sender_role='customer' AND sender_id=2")->fetch_row()[0] === 3, 'Single conversation keeps all customer messages');
+    check($count('cuoc_tro_chuyen') === 1 && (int) $db->query("SELECT COUNT(*) FROM tin_nhan WHERE conversation_id=$alphaConversation AND sender_role='customer' AND sender_id=2")->fetch_row()[0] === 3, 'Single conversation keeps all customer messages');
 
     // ---- Polling after_id.
     [$status, $json] = api('pages/chat.php?after_id=0');
@@ -193,16 +197,16 @@ try {
     [$status, $json, , $raw] = api('pages/chat.php?after_id=0&user_id=2&conversation_id=' . $alphaConversation);
     check($status === 200 && $json['messages'] === [] && !str_contains($raw, 'Câu hỏi thứ ba'), 'Customer B cannot read customer A conversation');
     api('actions/chat.php', ['csrf_token' => $betaToken, 'operation' => 'read', 'up_to' => '2147483647', 'conversation_id' => $alphaConversation]);
-    check((int) $db->query("SELECT customer_last_read_id FROM chat_conversations WHERE id=$alphaConversation")->fetch_row()[0] === 0, 'Customer B read cannot touch customer A pointers');
+    check((int) $db->query("SELECT customer_last_read_id FROM cuoc_tro_chuyen WHERE id=$alphaConversation")->fetch_row()[0] === 0, 'Customer B read cannot touch customer A pointers');
     check(api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => 'Token of A'])[0] === 403, 'CSRF token is bound to its own session');
 
     // ---- Rate limit 10/minute per customer.
     for ($i = 1; $i <= 10; $i++) api('actions/chat.php', ['csrf_token' => $betaToken, 'operation' => 'send', 'body' => 'Beta ' . $i]);
     [$status, $json, $headers] = api('actions/chat.php', ['csrf_token' => $betaToken, 'operation' => 'send', 'body' => 'Beta 11']);
-    $betaConversation = (int) $db->query('SELECT id FROM chat_conversations WHERE user_id=3')->fetch_row()[0];
-    $betaCount = static fn(): int => (int) $db->query("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=$betaConversation")->fetch_row()[0];
+    $betaConversation = (int) $db->query('SELECT id FROM cuoc_tro_chuyen WHERE user_id=3')->fetch_row()[0];
+    $betaCount = static fn(): int => (int) $db->query("SELECT COUNT(*) FROM tin_nhan WHERE conversation_id=$betaConversation")->fetch_row()[0];
     check($status === 429 && stripos($headers, 'Retry-After: 60') !== false && $betaCount() === 10, 'Eleventh message within a minute rejected (429)');
-    $db->query("UPDATE chat_messages SET created_at = NOW() - INTERVAL 2 MINUTE WHERE conversation_id=$betaConversation");
+    $db->query("UPDATE tin_nhan SET created_at = NOW() - INTERVAL 2 MINUTE WHERE conversation_id=$betaConversation");
     check(api('actions/chat.php', ['csrf_token' => $betaToken, 'operation' => 'send', 'body' => 'Beta later'])[0] === 201 && $betaCount() === 11, 'Rate limit window expires');
 
     // ---- Admin side: badge, list, escaping, unread counts.
@@ -216,7 +220,7 @@ try {
     $token = $adminToken($html);
     check($status === 200 && str_contains($html, '&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;') && !str_contains($html, '<script>alert(1)') && !str_contains($html, '<img src=x'), 'Stored XSS escaped in Admin conversation');
     check(strlen($token) === 64 && str_contains($html, 'data-last-id="') && str_contains($html, 'customer-detail.php?id=2'), 'Conversation view has Admin CSRF, polling state and customer link');
-    check((int) $db->query("SELECT admin_last_read_id FROM chat_conversations WHERE id=$alphaConversation")->fetch_row()[0] === 0, 'GET conversation view does not write read state');
+    check((int) $db->query("SELECT admin_last_read_id FROM cuoc_tro_chuyen WHERE id=$alphaConversation")->fetch_row()[0] === 0, 'GET conversation view does not write read state');
     foreach (['?id=999999', '?id=abc', '?id=0'] as $query) check(request('admin/messages.php' . $query)[0] === 404, 'Unknown conversation 404: ' . $query);
     [$status, $html] = request('admin/messages.php?q=' . rawurlencode('beta@test'));
     check(substr_count($html, 'data-conversation=') === 1 && str_contains($html, 'Customer Beta'), 'Inbox search by email');
@@ -224,16 +228,16 @@ try {
 
     // ---- Admin reply.
     check(api('admin/save-message.php', ['csrf_token' => 'bad', 'conversation_id' => $alphaConversation, 'operation' => 'send', 'body' => 'x'])[0] === 403, 'Admin CSRF enforced');
-    $before = $count('chat_messages');
+    $before = $count('tin_nhan');
     [$status, $json] = api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => '999999', 'operation' => 'send', 'body' => 'Nobody']);
-    check($status === 404 && $count('chat_messages') === $before && $count('chat_conversations') === 2, 'Admin cannot start a new conversation');
+    check($status === 404 && $count('tin_nhan') === $before && $count('cuoc_tro_chuyen') === 2, 'Admin cannot start a new conversation');
     check(api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => 'abc', 'operation' => 'send', 'body' => 'x'])[0] === 400, 'Admin invalid conversation ID 400');
     check(api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => $alphaConversation, 'operation' => 'send', 'body' => '   '])[0] === 422, 'Admin empty reply rejected');
     check(request('admin/save-message.php')[0] === 405 && api('admin/chat-messages.php?id=' . $alphaConversation, ['x' => 1])[0] === 405, 'Admin wrong methods rejected');
     [$status, $json] = api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => $alphaConversation, 'operation' => 'send', 'body' => 'Shop reply <b>1</b>']);
     $replyId = (int) $json['message']['id'];
     check($status === 201 && $json['message']['name'] === 'Cửa hàng' && $json['message']['mine'] === true && $json['unread_conversations'] === 1, 'Admin reply saved; replying marks conversation read');
-    check((int) $db->query("SELECT sender_id FROM chat_messages WHERE id=$replyId")->fetch_row()[0] === 1, 'Reply sender is the authenticated Admin');
+    check((int) $db->query("SELECT sender_id FROM tin_nhan WHERE id=$replyId")->fetch_row()[0] === 1, 'Reply sender is the authenticated Admin');
     [$status, $json] = api('admin/chat-messages.php?id=' . $alphaConversation . '&after_id=' . $xssId);
     check($status === 200 && array_column($json['messages'], 'body') === ['Câu hỏi thứ ba', 'Shop reply <b>1</b>'] && $json['messages'][0]['name'] === 'Khách <b>A</b>', 'Admin polling returns only newer messages');
     check(api('admin/chat-messages.php?id=999999')[0] === 404 && api('admin/chat-messages.php?id=' . $alphaConversation . '&after_id=x')[0] === 400, 'Admin polling validates parameters');
@@ -249,8 +253,8 @@ try {
     [$status, $json] = api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'read', 'up_to' => (string) $replyId]);
     check($status === 200 && $json['unread'] === 1, 'Mark read only up to the displayed message');
     api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'read', 'up_to' => '2147483647']);
-    $maxId = (int) $db->query("SELECT MAX(id) FROM chat_messages WHERE conversation_id=$alphaConversation")->fetch_row()[0];
-    check((int) $db->query("SELECT customer_last_read_id FROM chat_conversations WHERE id=$alphaConversation")->fetch_row()[0] === $maxId && api('pages/chat.php?after_id=0')[1]['unread'] === 0, 'Read pointer capped at newest message; unread 0');
+    $maxId = (int) $db->query("SELECT MAX(id) FROM tin_nhan WHERE conversation_id=$alphaConversation")->fetch_row()[0];
+    check((int) $db->query("SELECT customer_last_read_id FROM cuoc_tro_chuyen WHERE id=$alphaConversation")->fetch_row()[0] === $maxId && api('pages/chat.php?after_id=0')[1]['unread'] === 0, 'Read pointer capped at newest message; unread 0');
     check(api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'read', 'up_to' => '-1'])[0] === 400, 'Invalid up_to rejected');
     api('actions/chat.php', ['csrf_token' => $alphaToken, 'operation' => 'send', 'body' => 'Cảm ơn shop']);
 
@@ -260,42 +264,42 @@ try {
     $token = $adminToken(request('admin/messages.php?id=' . $betaConversation)[1]);
     [$status, $json] = api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => $betaConversation, 'operation' => 'read', 'up_to' => '2147483647']);
     check($status === 200 && $json['unread_conversations'] === 1, 'Admin mark read lowers badge');
-    check(api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => '999999', 'operation' => 'read', 'up_to' => '1'])[0] === 404 && $count('chat_conversations') === 2, 'Admin mark read on unknown conversation 404');
+    check(api('admin/save-message.php', ['csrf_token' => $token, 'conversation_id' => '999999', 'operation' => 'read', 'up_to' => '1'])[0] === 404 && $count('cuoc_tro_chuyen') === 2, 'Admin mark read on unknown conversation 404');
     as_user('admin2', 4);
     $token2 = $adminToken(request('admin/messages.php?id=' . $betaConversation)[1]);
     for ($i = 1; $i <= 30; $i++) api('admin/save-message.php', ['csrf_token' => $token2, 'conversation_id' => $i % 2 ? $betaConversation : $alphaConversation, 'operation' => 'send', 'body' => 'Bulk ' . $i]);
     [$status, , $headers] = api('admin/save-message.php', ['csrf_token' => $token2, 'conversation_id' => $betaConversation, 'operation' => 'send', 'body' => 'Bulk 31']);
-    check($status === 429 && (int) $db->query('SELECT COUNT(*) FROM chat_messages WHERE sender_id=4')->fetch_row()[0] === 30, 'Admin 31st reply within a minute rejected (429)');
-    $db->query("UPDATE chat_messages SET created_at = NOW() - INTERVAL 2 MINUTE WHERE sender_id=4");
+    check($status === 429 && (int) $db->query('SELECT COUNT(*) FROM tin_nhan WHERE sender_id=4')->fetch_row()[0] === 30, 'Admin 31st reply within a minute rejected (429)');
+    $db->query("UPDATE tin_nhan SET created_at = NOW() - INTERVAL 2 MINUTE WHERE sender_id=4");
     check(api('admin/save-message.php', ['csrf_token' => $token2, 'conversation_id' => $betaConversation, 'operation' => 'send', 'body' => 'After window'])[0] === 201, 'Admin rate limit window expires');
 
     // ---- Pagination of the inbox (20 per page).
-    $db->query("INSERT INTO users(fullname,email,password,role) SELECT CONCAT('Paged ',seq), CONCAT('paged',seq,'@test.invalid'),'unused','customer' FROM (SELECT 1 seq UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10 UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19) s");
-    $db->query("INSERT INTO chat_conversations(user_id,last_message_at) SELECT id, NOW() - INTERVAL 1 DAY FROM users WHERE email LIKE 'paged%'");
-    $db->query("INSERT INTO chat_messages(conversation_id,sender_role,sender_id,body) SELECT c.id,'customer',c.user_id,'Paged hello' FROM chat_conversations c JOIN users u ON u.id=c.user_id WHERE u.email LIKE 'paged%'");
+    $db->query("INSERT INTO nguoi_dung(fullname,email,password,role) SELECT CONCAT('Paged ',seq), CONCAT('paged',seq,'@test.invalid'),'unused','customer' FROM (SELECT 1 seq UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10 UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19) s");
+    $db->query("INSERT INTO cuoc_tro_chuyen(user_id,last_message_at) SELECT id, NOW() - INTERVAL 1 DAY FROM nguoi_dung WHERE email LIKE 'paged%'");
+    $db->query("INSERT INTO tin_nhan(conversation_id,sender_role,sender_id,body) SELECT c.id,'customer',c.user_id,'Paged hello' FROM cuoc_tro_chuyen c JOIN nguoi_dung u ON u.id=c.user_id WHERE u.email LIKE 'paged%'");
     as_user('admin', 1);
     [$status, $html] = request('admin/messages.php');
     check(substr_count($html, 'data-conversation=') === 20 && str_contains($html, '21 cuộc trò chuyện — Trang 1/2') && str_contains($html, 'messages.php?page=2'), 'Inbox paginates 20 per page');
     check(substr_count(request('admin/messages.php?page=2')[1], 'data-conversation=') === 1 && substr_count(request('admin/messages.php?page=99')[1], 'data-conversation=') === 1, 'Inbox page 2 and out-of-range page clamp');
 
     // ---- Deletion rules.
-    $db->query('DELETE FROM users WHERE id=4');
-    check((int) $db->query('SELECT COUNT(*) FROM chat_messages WHERE sender_id IS NULL AND sender_role="admin"')->fetch_row()[0] === 31, 'Deleted Admin keeps replies (sender_id SET NULL)');
+    $db->query('DELETE FROM nguoi_dung WHERE id=4');
+    check((int) $db->query('SELECT COUNT(*) FROM tin_nhan WHERE sender_id IS NULL AND sender_role="admin"')->fetch_row()[0] === 31, 'Deleted Admin keeps replies (sender_id SET NULL)');
     as_user('beta', 3);
     [, $json, , $raw] = api('pages/chat.php?after_id=0');
     check(end($json['messages'])['name'] === 'Cửa hàng' && !str_contains($raw, 'Second Admin Hidden'), 'Orphaned store replies still shown as Cửa hàng');
-    $db->query('DELETE FROM users WHERE id=3');
-    check((int) $db->query("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=$betaConversation")->fetch_row()[0] === 0 && !$db->query('SELECT id FROM chat_conversations WHERE user_id=3')->fetch_row(), 'Deleting customer cascades conversation and messages');
+    $db->query('DELETE FROM nguoi_dung WHERE id=3');
+    check((int) $db->query("SELECT COUNT(*) FROM tin_nhan WHERE conversation_id=$betaConversation")->fetch_row()[0] === 0 && !$db->query('SELECT id FROM cuoc_tro_chuyen WHERE user_id=3')->fetch_row(), 'Deleting customer cascades conversation and messages');
 
     // ---- Optional real-browser smoke test (Edge headless) against this isolated server.
     if (in_array('--chat-browser', $argv, true)) {
-        $db->query("INSERT INTO users(fullname,email,password,role) VALUES ('Browser Customer','browser@test.invalid','unused','customer')");
+        $db->query("INSERT INTO nguoi_dung(fullname,email,password,role) VALUES ('Browser Customer','browser@test.invalid','unused','customer')");
         $browserCustomer = (int) $db->insert_id;
-        $db->query('INSERT INTO chat_conversations(user_id,last_message_at) VALUES (' . $browserCustomer . ',NOW())');
+        $db->query('INSERT INTO cuoc_tro_chuyen(user_id,last_message_at) VALUES (' . $browserCustomer . ',NOW())');
         $browserConversation = (int) $db->insert_id;
-        $db->query("INSERT INTO chat_messages(conversation_id,sender_role,sender_id,body) VALUES ($browserConversation,'admin',1,'<img src=x onerror=\"window.__chatXss=1\">Chào bạn')");
+        $db->query("INSERT INTO tin_nhan(conversation_id,sender_role,sender_id,body) VALUES ($browserConversation,'admin',1,'<img src=x onerror=\"window.__chatXss=1\">Chào bạn')");
         // Everything else counts as read so the sidebar badge reflects only the browser flow.
-        $db->query('UPDATE chat_conversations c SET admin_last_read_id=(SELECT COALESCE(MAX(m.id),0) FROM chat_messages m WHERE m.conversation_id=c.id)');
+        $db->query('UPDATE cuoc_tro_chuyen c SET admin_last_read_id=(SELECT COALESCE(MAX(m.id),0) FROM tin_nhan m WHERE m.conversation_id=c.id)');
         $environment = getenv();
         $environment['MOTOPARTS_CHAT_BASE_URL'] = 'http://127.0.0.1:' . $port . '/' . $project . '/scr/';
         $environment['MOTOPARTS_CHAT_CUSTOMER'] = (string) $browserCustomer;
@@ -304,7 +308,7 @@ try {
         check(is_resource($process), 'Chat browser started');
         fclose($pipes[0]);
         check(proc_close($process) === 0, 'Chat browser passed');
-        check((int) $db->query("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=$browserConversation")->fetch_row()[0] === 5, 'Browser flow stored exactly five messages');
+        check((int) $db->query("SELECT COUNT(*) FROM tin_nhan WHERE conversation_id=$browserConversation")->fetch_row()[0] === 5, 'Browser flow stored exactly five messages');
     }
 
     // ---- Architecture boundaries.

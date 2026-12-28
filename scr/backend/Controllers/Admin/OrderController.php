@@ -1,6 +1,7 @@
 <?php
 namespace MotoParts\App\Controllers\Admin;
 
+use MotoParts\App\Core\OrderCode;
 use MotoParts\App\Core\View;
 use MotoParts\App\Models\Order;
 
@@ -133,11 +134,13 @@ final class OrderController
                 throw new \RuntimeException('Không được chuyển đơn hàng sang trạng thái này.');
             }
             if ($newStatus === 'cancelled') {
-                $this->orders->restoreStock($orderId);
+                // Phase 55: same cancel + restock as the customer cancel.
+                $this->orders->cancelLocked($orderId);
+            } else {
+                $this->orders->updateStatus($orderId, $newStatus);
             }
-            $this->orders->updateStatus($orderId, $newStatus);
             $this->orders->commit();
-            $_SESSION['admin_success'] = 'Đã cập nhật đơn hàng #' . $orderId . '.';
+            $_SESSION['admin_success'] = 'Đã cập nhật đơn hàng ' . OrderCode::format($orderId) . '.';
         } catch (\Throwable $error) {
             try { $this->orders->rollback(); } catch (\Throwable $rollbackError) {}
             if ($error instanceof \mysqli_sql_exception) {

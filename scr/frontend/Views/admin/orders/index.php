@@ -13,7 +13,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         <div class="col-12 col-lg-4">
             <label for="q" class="form-label">Mã đơn, tên hoặc điện thoại người nhận</label>
             <input class="form-control" id="q" name="q" maxlength="100" value="<?= product_escape($filters['q']) ?>" aria-describedby="search-help">
-            <div id="search-help" class="form-text">Chỉ nhập số hoặc #mã để tìm đúng mã đơn; chuỗi khác tìm theo tên/điện thoại.</div>
+            <div id="search-help" class="form-text">Nhập mã đơn (VD: DH000082) để tìm đúng đơn; nhập số để tìm theo mã đơn hoặc số điện thoại; nhập chữ để tìm theo tên người nhận.</div>
         </div>
         <div class="col-12 col-sm-4 col-lg-2">
             <label for="filter-status" class="form-label">Trạng thái</label>
@@ -27,12 +27,16 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         <?php foreach (['from' => 'Từ ngày', 'to' => 'Đến ngày'] as $key => $label): ?>
         <div class="col-6 col-sm-4 col-lg-2">
             <label for="<?= $key ?>" class="form-label"><?= $label ?></label>
-            <input class="form-control" type="date" id="<?= $key ?>" name="<?= $key ?>" value="<?= product_escape($filters[$key]) ?>">
+            <?php [$dateId, $dateName, $dateValue, $dateRequired] = [$key, $key, $filters[$key], false]; require dirname(__DIR__, 3) . '/includes/admin/date-field.php'; ?>
         </div>
         <?php endforeach; ?>
-        <div class="col-12 col-lg-2 d-flex align-items-start align-self-end gap-2 flex-wrap">
-            <button class="btn btn-dark" type="submit">Lọc</button>
-            <a class="btn btn-outline-secondary" href="orders.php">Xóa bộ lọc</a>
+        <?php // Phase 44.5: an invisible label keeps the buttons level with the boxes (the search hint no longer pushes them down). ?>
+        <div class="col-12 col-lg-2">
+            <span class="form-label d-none d-lg-block invisible" aria-hidden="true">Lọc</span>
+            <div class="d-flex gap-2 flex-wrap">
+                <button class="btn admin-btn-primary" type="submit">Lọc</button>
+                <a class="btn admin-btn-secondary" href="orders.php">Xóa bộ lọc</a>
+            </div>
         </div>
     </form>
     <?php if (!$filterErrors && !$loadError): ?>
@@ -46,10 +50,10 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
         <?php foreach ($orders as $order): ?>
             <?php $allowed = $transitions[$order['status']] ?? []; ?>
             <tr>
-                <td>#<?= (int) $order['id'] ?><br><a class="btn btn-sm btn-outline-primary mt-1" href="order-detail.php?id=<?= (int) $order['id'] ?>">Xem chi tiết</a></td>
+                <td><?= htmlspecialchars(\MotoParts\App\Core\OrderCode::format((int) $order['id']), ENT_QUOTES, 'UTF-8') ?><br><a class="btn btn-sm admin-btn-secondary mt-1" href="order-detail.php?id=<?= (int) $order['id'] ?>">Xem chi tiết</a></td>
                 <td><strong><?= product_escape($order['fullname']) ?></strong><div class="text-muted"><?= product_escape($order['phone']) ?></div></td>
-                <td><?= product_escape(customer_date($order['created_at'])) ?></td>
-                <td class="fw-bold"><?= number_format((float) $order['total'], 0, ',', '.') ?> ₫</td>
+                <td><?= product_escape(\MotoParts\App\Core\DateFormat::dateTime($order['created_at'])) ?></td>
+                <td class="fw-bold"><?= \MotoParts\App\Core\Money::format($order['total']) ?></td>
                 <td><?= product_escape($statusLabels[$order['status']] ?? 'Không xác định') ?></td>
                 <td>
                     <?php if ($allowed): ?>
@@ -60,13 +64,13 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) {
                         <?php foreach ($returnContext as $key => $value): ?>
                             <input type="hidden" name="list_context[<?= product_escape($key) ?>]" value="<?= product_escape($value) ?>">
                         <?php endforeach; ?>
-                        <select name="status" class="form-select" aria-label="Trạng thái tiếp theo cho đơn #<?= (int) $order['id'] ?>" required>
+                        <select name="status" class="form-select" aria-label="Trạng thái tiếp theo cho đơn <?= htmlspecialchars(\MotoParts\App\Core\OrderCode::format((int) $order['id']), ENT_QUOTES, 'UTF-8') ?>" required>
                             <option value="">Chọn trạng thái</option>
                             <?php foreach ($allowed as $next): ?>
                                 <option value="<?= product_escape($next) ?>"><?= product_escape($statusLabels[$next]) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <button class="btn btn-dark" type="submit">Lưu</button>
+                        <button class="btn admin-btn-primary" type="submit">Lưu</button>
                     </form>
                     <?php else: ?><span class="text-muted">Đã kết thúc</span><?php endif; ?>
                 </td>

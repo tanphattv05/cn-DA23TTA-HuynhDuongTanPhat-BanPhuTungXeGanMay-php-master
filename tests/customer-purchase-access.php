@@ -38,13 +38,13 @@ try {
     $created = true;
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
-    foreach (['categories', 'products', 'users', 'orders', 'order_details'] as $table) {
+    foreach (['danh_muc', 'san_pham', 'nguoi_dung', 'don_hang', 'chi_tiet_don_hang'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
     }
-    $db->query("INSERT INTO categories (id,name) VALUES (1,'Test category'),(2,'Other')");
-    $db->query("INSERT INTO users (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
+    $db->query("INSERT INTO danh_muc (id,name) VALUES (1,'Test category'),(2,'Other')");
+    $db->query("INSERT INTO nguoi_dung (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
     mkdir($app, 0777, true);
     mkdir($app . '/assets/css', 0777, true);
     copy($root . '/scr/assets/css/style.css', $app . '/assets/css/style.css');
@@ -79,8 +79,8 @@ try {
         if ($probe) { fclose($probe); break; }
         usleep(100000);
     }
-    $db->query("INSERT INTO products(id,category_id,name,price,stock) VALUES(1,1,'Fixture',12.34,20)");
-    $hash=password_hash('Fixture123',PASSWORD_DEFAULT);$stmt=$db->prepare('UPDATE users SET password=?');$stmt->bind_param('s',$hash);$stmt->execute();
+    $db->query("INSERT INTO san_pham(id,category_id,name,price,stock) VALUES(1,1,'Fixture',12.34,20)");
+    $hash=password_hash('Fixture123',PASSWORD_DEFAULT);$stmt=$db->prepare('UPDATE nguoi_dung SET password=?');$stmt->bind_param('s',$hash);$stmt->execute();
     file_put_contents($app.'/state.php','<?php session_start(); if(isset($_GET["seed"])) { $_SESSION=["cart"=>[1=>5]]; if((int)$_GET["seed"]) $_SESSION["user"]=["id"=>(int)$_GET["seed"]]; } echo json_encode($_SESSION);');
     $state=static fn()=>json_decode(request('state.php')[1],true);
     $token=static function($html,$name='csrf_token'){preg_match('/name="'.$name.'" value="([^"]+)"/',$html,$m);return $m[1]??'';};
@@ -107,14 +107,16 @@ try {
     request('actions/update_cart.php',['csrf_token'=>$csrf,'quantities'=>[1=>1]]);check($state()['cart'][1]===1,'Customer update');
     request('actions/remove_cart.php',['csrf_token'=>$csrf,'id'=>1]);check(empty($state()['cart']),'Customer remove');
     request('actions/add_cart.php',['product_id'=>1,'quantity'=>1,'csrf_token'=>$csrf]);
+    // Phase 62: the cart's "Tiến hành thanh toán" posts the ticked lines before the checkout page.
+    request('actions/cart-checkout.php',['csrf_token'=>$csrf,'selected'=>['1']]);
     $html=request('pages/checkout.php')[1];
     $post=['csrf_token'=>$token($html),'submit_token'=>$token($html,'submit_token'),'fullname'=>'Receiver','phone'=>'0901234567','address'=>'Fixture street','note'=>'','user_id'=>1];
-    request('actions/checkout.php',array_replace($post,['csrf_token'=>'bad']));check($db->query('SELECT COUNT(*) FROM orders')->fetch_row()[0]==0,'Checkout CSRF');
-    request('actions/checkout.php',$post);$order=$db->query('SELECT * FROM orders')->fetch_assoc();
+    request('actions/checkout.php',array_replace($post,['csrf_token'=>'bad']));check($db->query('SELECT COUNT(*) FROM don_hang')->fetch_row()[0]==0,'Checkout CSRF');
+    request('actions/checkout.php',$post);$order=$db->query('SELECT * FROM don_hang')->fetch_assoc();
     check($order && (int)$order['user_id']===2 && $order['total']==='12.34','Order session owner');
-    request('actions/checkout.php',$post);check($db->query('SELECT COUNT(*) FROM orders')->fetch_row()[0]==1 && $db->query('SELECT stock FROM products WHERE id=1')->fetch_row()[0]==19,'No duplicate deduction');
+    request('actions/checkout.php',$post);check($db->query('SELECT COUNT(*) FROM don_hang')->fetch_row()[0]==1 && $db->query('SELECT stock FROM san_pham WHERE id=1')->fetch_row()[0]==19,'No duplicate deduction');
     check(request('pages/order-detail.php?id='.$order['id'])[0]===200,'Own order');
-    $db->query("INSERT INTO users(id,fullname,email,password,role) VALUES(3,'Other','other@test.invalid','unused','customer')");
+    $db->query("INSERT INTO nguoi_dung(id,fullname,email,password,role) VALUES(3,'Other','other@test.invalid','unused','customer')");
     request('actions/add_cart.php',['product_id'=>1,'quantity'=>1,'csrf_token'=>$csrf]);
     request('test-session.php?id=3');check(request('pages/order-detail.php?id='.$order['id'])[0]===404,'Other order denied');
     request('pages/cart.php');check(empty($state()['cart']) && $state()['cart_owner']===3,'No cross-account cart');

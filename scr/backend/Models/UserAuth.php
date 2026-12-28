@@ -11,7 +11,7 @@ final class UserAuth
 
     public function findByEmail(string $email): ?array
     {
-        $stmt = $this->conn->prepare('SELECT id, fullname, email, phone, role, password FROM users WHERE email = ? LIMIT 1');
+        $stmt = $this->conn->prepare('SELECT id, fullname, email, phone, role, password FROM nguoi_dung WHERE email = ? LIMIT 1');
         $stmt->bind_param('s', $email);
         $stmt->execute();
         return $stmt->get_result()->fetch_assoc();
@@ -19,7 +19,7 @@ final class UserAuth
 
     public function findById(int $id): ?array
     {
-        $stmt = $this->conn->prepare('SELECT id, fullname, email, phone, role FROM users WHERE id = ? LIMIT 1');
+        $stmt = $this->conn->prepare('SELECT id, fullname, email, phone, role FROM nguoi_dung WHERE id = ? LIMIT 1');
         $stmt->bind_param('i', $id);
         $stmt->execute();
         return $stmt->get_result()->fetch_assoc();
@@ -27,16 +27,17 @@ final class UserAuth
 
     public function emailExists(string $email): bool
     {
-        $stmt = $this->conn->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+        $stmt = $this->conn->prepare('SELECT id FROM nguoi_dung WHERE email = ? LIMIT 1');
         $stmt->bind_param('s', $email);
         $stmt->execute();
         return $stmt->get_result()->fetch_assoc() !== null;
     }
 
-    public function createCustomer(string $name, string $email, string $phone, string $hash): int
+    // Phase 44.3: registration asks no phone; nguoi_dung.phone stays NULL until the customer adds it in the profile.
+    public function createCustomer(string $name, string $email, string $hash): int
     {
-        $stmt = $this->conn->prepare("INSERT INTO users (fullname, email, phone, password, role) VALUES (?, ?, ?, ?, 'customer')");
-        $stmt->bind_param('ssss', $name, $email, $phone, $hash);
+        $stmt = $this->conn->prepare("INSERT INTO nguoi_dung (fullname, email, phone, password, role) VALUES (?, ?, NULL, ?, 'customer')");
+        $stmt->bind_param('sss', $name, $email, $hash);
         $stmt->execute();
         return (int) $this->conn->insert_id;
     }

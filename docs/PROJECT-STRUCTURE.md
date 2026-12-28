@@ -5,15 +5,26 @@ MotoParts/
   index.php                 chuyển hướng vào scr, không chứa nghiệp vụ
   .htaccess                 tắt listing, chặn metadata/tài liệu/test qua HTTP
   README.md
-  docs/                     tài liệu và schema-only, không phải runtime
+  database/                 database-schema.sql (13 bảng, chỉ cấu trúc); file .sql khác ở đây
+                            (bản export có dữ liệu) bị .gitignore bỏ qua, không lên Git
+  docs/                     tài liệu chính, không phải runtime
+    lich-su/                tài liệu từng giai đoạn MVC-PHASE-*.md và báo cáo suite cũ;
+                            mục lục ở lich-su/README.md; giai đoạn mới viết tại đây
+    migrations/             (tạo lại khi cần) file migration cho lần đổi schema sau;
+                            các file cũ đến giai đoạn 59 đã bỏ
   tests/                    CLI harness và các suite cô lập
+    fixtures/               ảnh chụp SHA256 storefront-ui-protected.json
+  tools/build-handover.ps1  đóng gói ZIP bàn giao
+  thesis/                   tài liệu luận văn, không đưa vào ZIP
   scr/
     index.php               trang chủ
     pages/                  9 entrypoint storefront
     actions/                7 entrypoint thao tác storefront
     admin/                  12 entrypoint Admin
-      assets/adminlte/      tài nguyên công khai giữ nguyên
-    assets/                 CSS, JavaScript, ảnh sản phẩm công khai
+      assets/product-form.js
+      assets/adminlte/      chỉ giữ 5 file: LICENSE, css/adminlte(.min).css,
+                            js/adminlte(.min).js
+    assets/                 CSS, JavaScript, vendor Bootstrap/Icons, ảnh sản phẩm công khai
     frontend/
       .htaccess             chặn HTTP trực tiếp
       Views/
@@ -40,8 +51,7 @@ test_database.php đã nghỉ; URL chức năng không đổi. Bridge backend/Mi
 vẫn cần để khởi tạo quyền/conn/baseUrl cho các helper Admin, không phải bản sao auth.
 
 Không di chuyển hoặc chỉnh sửa thesis, vendor, metadata Git hay ảnh upload người dùng.
-Một số .gitkeep có thể còn trong thư mục được tạo ở các giai đoạn trước; chúng không
-được nạp lúc chạy. Không dùng vị trí trong tài liệu lịch sử để tạo bản code thứ hai.
+Không dùng vị trí trong tài liệu lịch sử để tạo bản code thứ hai.
 
 ## URL
 

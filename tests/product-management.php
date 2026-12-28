@@ -39,13 +39,13 @@ try {
     $db = new mysqli($host, $username, $password, $testName);
     $db->set_charset('utf8mb4');
     // Product form reads vehicle compatibility since phase 23.3; copy those tables in FK order.
-    foreach (['categories', 'products', 'users', 'vehicle_brands', 'vehicle_models', 'product_vehicle_compatibility'] as $table) {
+    foreach (['danh_muc', 'san_pham', 'nguoi_dung', 'hang_xe', 'dong_xe', 'xe_tuong_thich'] as $table) {
         $schema = $live->query('SHOW CREATE TABLE ' . $table)->fetch_row()[1];
         $schema = preg_replace('/AUTO_INCREMENT=\d+/', 'AUTO_INCREMENT=1', $schema);
         $db->query($schema);
     }
-    $db->query("INSERT INTO categories (id,name) VALUES (1,'Test category'),(2,'Other')");
-    $db->query("INSERT INTO users (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
+    $db->query("INSERT INTO danh_muc (id,name) VALUES (1,'Test category'),(2,'Other')");
+    $db->query("INSERT INTO nguoi_dung (id,fullname,email,password,role) VALUES (1,'Admin','admin@test.invalid','unused','admin'),(2,'Customer','customer@test.invalid','unused','customer')");
     mkdir($app, 0777, true);
     mkdir($app . '/assets/css', 0777, true);
     copy($root . '/scr/assets/css/style.css', $app . '/assets/css/style.css');
@@ -98,55 +98,77 @@ try {
     $token = $match[1] ?? '';
     check(strlen($token) === 64, 'CSRF generated');
     check(request('admin/save-product.php')[0] === 405, 'GET write endpoint denied');
-    $data = ['csrf_token'=>$token, 'id'=>'', 'name'=>'Isolated sample', 'category_id'=>'1', 'price'=>'123.45', 'brand'=>'TestBrand', 'stock'=>'8', 'description'=>'Test description'];
+    // Phase 35.1: prices are whole đồng typed the Vietnamese way (was '123.45', decimals are now refused).
+    $data = ['csrf_token'=>$token, 'id'=>'', 'name'=>'Isolated sample', 'category_id'=>'1', 'price'=>'1.250.000', 'brand'=>'TestBrand', 'stock'=>'8', 'description'=>'Test description'];
     $png = $temp . '/image.png';
     file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='));
     $upload = new CURLFile($png, 'image/png', 'fake.php');
     check(request('admin/save-product.php', $data + ['image'=>$upload])[0] === 303, 'Create uses redirect after POST');
-    $product = $db->query('SELECT * FROM products')->fetch_assoc();
-    check($product && $product['price'] === '123.45' && $product['stock'] === '8', 'Valid product persisted');
+    $product = $db->query('SELECT * FROM san_pham')->fetch_assoc();
+    check($product && $product['price'] === '1250000.00' && $product['stock'] === '8', 'Valid product persisted ("1.250.000" saved as 1250000.00)');
+    check(str_contains(request('pages/product-detail.php?id=' . (int) $product['id'])[1], '1.250.000 ₫'), 'Storefront shows the saved price as "1.250.000 ₫"');
     check(preg_match('/^[a-f0-9]{48}\.png$/', $product['image']) && is_file($app . '/assets/images/products/' . $product['image']), 'Actual MIME and server-generated filename');
     $oldImage = $product['image'];
     // Minimal historical-price fixture; no orders are placed.
-    $db->query('CREATE TABLE order_details (product_id INT NOT NULL, price DECIMAL(12,2) NOT NULL)');
-    $db->query('INSERT INTO order_details VALUES (' . (int) $product['id'] . ',123.45)');
+    $db->query('CREATE TABLE chi_tiet_don_hang (product_id INT NOT NULL, price DECIMAL(12,2) NOT NULL)');
+    $db->query('INSERT INTO chi_tiet_don_hang VALUES (' . (int) $product['id'] . ',123.45)');
     $data['id'] = (string) $product['id'];
     $data['name'] = 'Edited sample';
-    $data['price'] = '456.78';
+    $data['price'] = '456.000';
     request('admin/save-product.php', $data);
-    $product = $db->query('SELECT * FROM products')->fetch_assoc();
+    $product = $db->query('SELECT * FROM san_pham')->fetch_assoc();
     check($product['name'] === 'Edited sample' && $product['image'] === $oldImage, 'Edit without upload keeps image');
-    check($db->query('SELECT price FROM order_details')->fetch_row()[0] === '123.45', 'Editing product leaves historical price unchanged');
+    check($db->query('SELECT price FROM chi_tiet_don_hang')->fetch_row()[0] === '123.45', 'Editing product leaves historical price unchanged');
     request('admin/save-product.php', $data + ['image'=>$upload]);
-    $product = $db->query('SELECT * FROM products')->fetch_assoc();
+    $product = $db->query('SELECT * FROM san_pham')->fetch_assoc();
     check($product['image'] !== $oldImage && is_file($app . '/assets/images/products/' . $oldImage), 'Replace image preserves old file');
     check(str_contains(request('pages/products.php')[1], 'Edited sample'), 'New product visible on customer page');
     foreach ([
-        ['price'=>'-1'], ['price'=>'1.001'], ['price'=>'10000000000'], ['stock'=>'-1'], ['stock'=>'1.5'],
+        ['price'=>'-1'], ['price'=>'320000.5'], ['price'=>'32.00.000'], ['price'=>'3.20'], ['price'=>'abc'], ['price'=>''], ['price'=>'10000000000'], ['stock'=>'-1'], ['stock'=>'1.5'],
         ['category_id'=>'99999'], ['id'=>'99999'], ['csrf_token'=>'invalid'], ['name'=>str_repeat('x',256)], ['brand'=>str_repeat('x',101)]
     ] as $invalid) {
-        $before = $db->query('SELECT * FROM products')->fetch_assoc();
+        $before = $db->query('SELECT * FROM san_pham')->fetch_assoc();
         check(request('admin/save-product.php', array_replace($data,$invalid))[0] === 303, 'Invalid ' . key($invalid) . ' redirects');
-        check($before === $db->query('SELECT * FROM products')->fetch_assoc(), 'Invalid ' . key($invalid) . ' leaves database unchanged');
+        check($before === $db->query('SELECT * FROM san_pham')->fetch_assoc(), 'Invalid ' . key($invalid) . ' leaves database unchanged');
     }
     request('admin/save-product.php', array_replace($data, ['price'=>'-1']));
     $errorForm = request('admin/product-form.php?id=' . $data['id'])[1];
     check(str_contains($errorForm,'value="-1"') && str_contains($errorForm,'alert-danger'), 'Validation error preserves fields');
+    // Phase 35.1: new message; the typed text comes back escaped, the database keeps its price.
+    $priceDom = static function (string $html): DOMXPath { $doc = new DOMDocument(); @$doc->loadHTML('<?xml encoding="UTF-8">' . $html); return new DOMXPath($doc); };
+    request('admin/save-product.php', array_replace($data, ['price'=>'<b>3.20</b>']));
+    $errorForm = request('admin/product-form.php?id=' . $data['id'])[1];
+    check(str_contains($errorForm,'Giá phải là số nguyên đồng từ 0 đến 9.999.999.999 ₫, có thể gõ 320000 hoặc 320.000.') && str_contains($errorForm,'value="&lt;b&gt;3.20&lt;/b&gt;"') && !str_contains($errorForm,'<b>3.20</b>')
+        && !str_contains($errorForm,'dùng dấu chấm và tối đa 2 chữ số thập phân'), 'Invalid price: new message, typed text kept and escaped');
+    $priceBox = $priceDom(request('admin/product-form.php?id=' . $data['id'])[1])->query('//input[@id="price"]')->item(0);
+    check($priceBox && $priceBox->getAttribute('type') === 'text' && $priceBox->getAttribute('inputmode') === 'numeric' && $priceBox->getAttribute('placeholder') === 'VD: 320.000'
+        && $priceBox->getAttribute('value') === '456.000' && !$priceBox->hasAttribute('step'), 'Edit form price box: text + numeric keypad, placeholder, current price "456.000"');
+    $newBox = $priceDom(request('admin/product-form.php')[1])->query('//input[@id="price"]')->item(0);
+    check($newBox && $newBox->getAttribute('type') === 'text' && $newBox->getAttribute('value') === '', 'Add form price box is empty text');
+    // Saving the edit form unchanged (all its fields as rendered) keeps the stored price.
+    $formDom = $priceDom(request('admin/product-form.php?id=' . $data['id'])[1]);
+    $unchanged = ['id'=>$data['id'], 'csrf_token'=>$token];
+    foreach ($formDom->query('//form//input[@name and not(@type="file") and not(@type="checkbox")]') as $input) $unchanged[$input->getAttribute('name')] = $input->getAttribute('value');
+    $unchanged['category_id'] = $formDom->query('//select[@name="category_id"]/option[@selected]')->item(0)?->getAttribute('value');
+    $unchanged['description'] = $formDom->query('//textarea[@name="description"]')->item(0)?->textContent;
+    $beforeUnchanged = $db->query('SELECT * FROM san_pham WHERE id=' . (int) $data['id'])->fetch_assoc();
+    [$unchangedStatus, , $unchangedHeaders] = request('admin/save-product.php', $unchanged);
+    check($unchangedStatus === 303 && str_contains($unchangedHeaders, 'products.php') && $beforeUnchanged['price'] === '456000.00' && $db->query('SELECT * FROM san_pham WHERE id=' . (int) $data['id'])->fetch_assoc() === $beforeUnchanged, 'Edit form saved unchanged: success, price still 456000.00');
     $bad = $temp . '/bad.png';
     file_put_contents($bad, '<?php echo "not an image";');
     $large = $temp . '/large.png';
     file_put_contents($large, file_get_contents($png) . str_repeat('x', 2 * 1024 * 1024));
     foreach ([$bad,$large] as $file) {
-        $before = $db->query('SELECT * FROM products')->fetch_assoc();
+        $before = $db->query('SELECT * FROM san_pham')->fetch_assoc();
         request('admin/save-product.php', $data + ['image'=>new CURLFile($file, 'image/png', 'image.png')]);
-        check($before === $db->query('SELECT * FROM products')->fetch_assoc(), 'Reject ' . basename($file));
+        check($before === $db->query('SELECT * FROM san_pham')->fetch_assoc(), 'Reject ' . basename($file));
     }
     $beforeFiles = glob($app . '/assets/images/products/*');
-    $db->query("CREATE TRIGGER test_fail BEFORE INSERT ON products FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='isolated failure'");
+    $db->query("CREATE TRIGGER test_fail BEFORE INSERT ON san_pham FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='isolated failure'");
     request('admin/save-product.php', array_replace($data, ['id'=>'']) + ['image'=>$upload]);
     check($beforeFiles === glob($app . '/assets/images/products/*'), 'Database failure removes newly uploaded image');
     $db->query('DROP TRIGGER test_fail');
-    $stmt = $db->prepare("INSERT INTO products (category_id,name,price,brand,stock) VALUES (1,?,1,'PagingBrand',1)");
+    $stmt = $db->prepare("INSERT INTO san_pham (category_id,name,price,brand,stock) VALUES (1,?,1,'PagingBrand',1)");
     for ($i=0;$i<23;$i++) { $name = sprintf('Paging sample %02d',$i); $stmt->bind_param('s',$name); $stmt->execute(); }
     [$status,$body] = request('admin/products.php?q=PagingBrand&category=1&page=2');
     check($status === 200 && substr_count($body,'>Sửa</a>') === 10, 'Search, category and page 2 return 10 rows');
@@ -167,19 +189,19 @@ try {
             && str_contains($html, '/scr/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js'), 'Admin uses local Bootstrap, no CDN: ' . $path);
     }
     check(request('admin/product-form.php?id=99999')[0] === 404, 'Missing product form denied');
-    foreach (['0','9999999999.99'] as $price) {
-        request('admin/save-product.php', array_replace($data, ['price'=>$price, 'stock'=>'0']));
-        $row = $db->query('SELECT price,stock FROM products WHERE id=1')->fetch_assoc();
-        check($row['price'] === ($price === '0' ? '0.00' : $price) && $row['stock'] === '0', 'Accept numeric boundary ' . $price);
+    foreach (['0'=>'0.00','9.999.999.999'=>'9999999999.00','9999999999'=>'9999999999.00','320000.00'=>'320000.00','320.000 ₫'=>'320000.00'] as $price=>$stored) {
+        request('admin/save-product.php', array_replace($data, ['price'=>(string) $price, 'stock'=>'0']));
+        $row = $db->query('SELECT price,stock FROM san_pham WHERE id=1')->fetch_assoc();
+        check($row['price'] === $stored && $row['stock'] === '0', 'Accept price ' . $price . ' as ' . $stored);
     }
     request('admin/save-product.php', array_replace($data, ['name'=>'<script>alert(1)</script>']));
     $html = request('admin/products.php?q=alert')[1];
     check(str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>alert(1)</script>'), 'Escape product HTML');
     $svg = $temp . '/image.svg';
     file_put_contents($svg, '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>');
-    $before = $db->query('SELECT * FROM products WHERE id=1')->fetch_assoc();
+    $before = $db->query('SELECT * FROM san_pham WHERE id=1')->fetch_assoc();
     request('admin/save-product.php', $data + ['image'=>new CURLFile($svg,'image/png','fake.png')]);
-    check($before === $db->query('SELECT * FROM products WHERE id=1')->fetch_assoc(), 'Reject SVG disguised as PNG');
+    check($before === $db->query('SELECT * FROM san_pham WHERE id=1')->fetch_assoc(), 'Reject SVG disguised as PNG');
     require __DIR__ . '/category-management.php';
     require __DIR__ . '/category-mvc.php';
     require __DIR__ . '/customer-management.php';

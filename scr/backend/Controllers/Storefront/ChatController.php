@@ -12,7 +12,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
 // authenticated customer's own; no conversation or user ID is accepted from requests.
 final class ChatController
 {
-    private const UNAVAILABLE = 'Chức năng chat chưa khả dụng. Vui lòng thử lại sau.';
+    private const UNAVAILABLE = 'Chức năng nhắn tin chưa khả dụng. Vui lòng thử lại sau.';
 
     private function json(int $status, array $data): void
     {
@@ -35,8 +35,8 @@ final class ChatController
         }
         try { $user = Authenticate::current(); }
         catch (\Throwable $e) { $this->failure($e, 'auth'); }
-        if (!$user) $this->json(401, ['error' => 'Vui lòng đăng nhập để chat với cửa hàng.', 'login' => true]);
-        if ($user['role'] !== 'customer') $this->json(403, ['error' => 'Chỉ khách hàng được sử dụng chat.']);
+        if (!$user) $this->json(401, ['error' => 'Vui lòng đăng nhập để nhắn tin với cửa hàng.', 'login' => true]);
+        if ($user['role'] !== 'customer') $this->json(403, ['error' => 'Chỉ khách hàng được sử dụng chức năng nhắn tin.']);
         return $user;
     }
 

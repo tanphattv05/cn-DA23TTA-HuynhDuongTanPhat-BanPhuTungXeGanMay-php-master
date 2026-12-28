@@ -9,21 +9,8 @@ function order_status_labels(): array
 
 function order_transitions(): array
 {
-    return [
-        'pending' => ['confirmed', 'cancelled'],
-        'confirmed' => ['shipping', 'cancelled'],
-        'shipping' => ['completed'],
-        'completed' => [],
-        'cancelled' => []
-    ];
-}
-
-// Format MySQL DECIMAL strings without converting historical totals to floats.
-function order_money(string $amount): string
-{
-    [$integer, $fraction] = array_pad(explode('.', $amount, 2), 2, '00');
-    return preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $integer)
-        . ',' . str_pad(substr($fraction, 0, 2), 2, '0') . ' ₫';
+    // Phase 55: one table for Admin and storefront.
+    return \MotoParts\App\Core\OrderStatus::transitions();
 }
 
 function order_status_classes(): array

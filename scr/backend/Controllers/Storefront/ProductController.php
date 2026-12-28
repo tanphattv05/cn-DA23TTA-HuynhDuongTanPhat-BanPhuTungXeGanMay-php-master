@@ -47,12 +47,12 @@ final class ProductController
         $categories = []; $total = 0; $totalPages = 1; $pagination = [];
         $priceBounds = ['minimum'=>null, 'maximum'=>null];
         $vehicleFilter = null;
+        $categoryChips = [];
         $resetUrl = 'products.php';
         try {
             $model = $this->model();
             $categories = $model->categories();
             $priceBounds = $model->priceBounds();
-            $categoryCounts = null;
             // Brand alone filters by every model of the brand; brand + model by that model.
             // Legacy vehicle_year / vehicle_step parameters are not read at all (ignored).
             if (!$validationErrors && ($filters['vehicle_brand'] !== '' || $filters['vehicle_model'] !== '')) {
@@ -66,9 +66,9 @@ final class ProductController
             if ($filters['category'] !== '' && !in_array($filters['category'], array_map('strval', array_column($categories, 'id')), true)) {
                 $validationErrors['category'] = 'Danh mục không hợp lệ hoặc không còn tồn tại.';
             }
-            if ($vehicleFilter) {
-                $categoryCounts = $model->vehicleCategoryCounts((int)$filters['vehicle_brand'], (int)$filters['vehicle_model']);
-                [$categories, $vehicleFilter] = $this->vehicleCategoryBar($filters, $categories, $categoryCounts, $vehicleFilter);
+            // Part type chips: only for a validated vehicle (or none), like the product list.
+            if ($vehicleFilter !== null || ($filters['vehicle_brand'] === '' && $filters['vehicle_model'] === '')) {
+                $categoryChips = $this->categoryChips($model, $filters, $categories);
             }
             if (!$validationErrors) {
                 $total = $model->count($filters);
@@ -85,25 +85,13 @@ final class ProductController
             $error = $this->unavailable($exception);
         }
         $favoriteState = FavoriteController::context(array_map('intval', array_column($products, 'id')));
-        View::storefront('storefront/products/index', compact('products', 'error', 'filters', 'validationErrors', 'categories', 'total', 'totalPages', 'page', 'pagination', 'favoriteState', 'priceBounds', 'vehicleFilter', 'resetUrl'));
+        // Phase 53: a card heart comes back to this list (same filters and page).
+        $favoriteState['return'] = ['source' => 'catalog', 'query' => (string) parse_url($this->catalogUrl($filters, $page > 1 ? ['page' => $page] : []), PHP_URL_QUERY)];
+        $pageTitle = $vehicleFilter['title'] ?? null;
+        View::storefront('storefront/products/index', compact('products', 'error', 'filters', 'validationErrors', 'categories', 'total', 'totalPages', 'page', 'pagination', 'favoriteState', 'priceBounds', 'vehicleFilter', 'resetUrl', 'categoryChips', 'pageTitle'));
     }
 
     private const VEHICLE_KEYS = ['vehicle_brand', 'vehicle_model'];
-
-    // Category bar while filtering by vehicle: keep only the vehicle, count matches, add "Tất cả phụ tùng".
-    private function vehicleCategoryBar(array $filters, array $categories, array $counts, array $vehicleFilter): array
-    {
-        $counts = array_map('intval', array_column($counts, 'count', 'id'));
-        $vehicle = array_intersect_key($filters, array_flip(self::VEHICLE_KEYS));
-        foreach ($categories as &$category) {
-            $category['vehicle_count'] = $counts[(int)$category['id']] ?? 0;
-            $category['vehicle_url'] = $this->catalogUrl($vehicle + ['category' => (string)$category['id']]);
-        }
-        unset($category);
-        $vehicleFilter['all_count'] = array_sum($counts);
-        $vehicleFilter['all_url'] = $this->catalogUrl($vehicle);
-        return [$categories, $vehicleFilter];
-    }
 
     // Build a catalog URL from normalized filters: omit empty values and defaults.
     private function catalogUrl(array $filters, array $extra = []): string
@@ -115,6 +103,26 @@ final class ProductController
         return 'products.php' . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
     }
 
+    // "Tất cả" + the part types with products for the vehicle. Each chip keeps the other filters (q,
+    // sort, price, stock, vehicle), changes only the category and drops the page (back to page 1).
+    private function categoryChips(StorefrontProduct $model, array $filters, array $categories): array
+    {
+        $rows = $model->categoriesWithProducts((int)$filters['vehicle_brand'], (int)$filters['vehicle_model']);
+        if (!$rows) return [];
+        // An old link may select a part type without products for this vehicle: still show it, selected.
+        if ($filters['category'] !== '' && !in_array($filters['category'], array_map('strval', array_column($rows, 'id')), true)) {
+            foreach ($categories as $category) if ((string)$category['id'] === $filters['category']) $rows[] = $category;
+        }
+        $chip = fn(string $id, string $name): array => [
+            'name' => $name,
+            'url' => $this->catalogUrl(array_replace($filters, ['category' => $id])),
+            'current' => $filters['category'] === $id,
+        ];
+        $chips = [$chip('', 'Tất cả')];
+        foreach ($rows as $row) $chips[] = $chip((string)(int)$row['id'], (string)$row['name']);
+        return $chips;
+    }
+
     // Labels come from the validated selector lists, so no extra query is needed.
     private function vehicleFilter(array $filters, array $choices): array
     {
@@ -124,12 +132,11 @@ final class ProductController
         };
         $brand = $name($choices['brands'], (int)$filters['vehicle_brand']);
         $modelName = $filters['vehicle_model'] !== '' ? $name($choices['models'], (int)$filters['vehicle_model']) : '';
+        // "Honda" or "Honda Lead": page heading, description and <title>.
+        $vehicle = $modelName !== '' ? $brand . ' ' . $modelName : $brand;
         return [
-            'brand' => $brand,
-            'model' => $modelName,
-            // "Honda" or "Honda / Wave Alpha".
-            'label' => $modelName !== '' ? $brand . ' / ' . $modelName : $brand,
-            'clear_url' => $this->catalogUrl(array_diff_key($filters, array_flip(self::VEHICLE_KEYS))),
+            'title' => 'Phụ tùng cho ' . $vehicle,
+            'description' => 'Các phụ tùng lắp được cho xe ' . $vehicle,
         ];
     }
 
@@ -202,7 +209,6 @@ final class ProductController
         $product = null;
         $error = '';
         $canAddToCart = false;
-        $compatibleVehicles = null;
         if (!$id) {
             http_response_code(404);
         } else {
@@ -214,7 +220,6 @@ final class ProductController
                 } else {
                     $product = $this->presentation($product);
                     $canAddToCart = (int) $product['stock'] > 0;
-                    $compatibleVehicles = $this->compatibleVehicles($model, (int) $product['id']);
                 }
             } catch (\Throwable $exception) {
                 $error = $this->unavailable($exception);
@@ -224,29 +229,10 @@ final class ProductController
         $favoriteState = FavoriteController::context($product ? [(int)$product['id']] : []);
         $favoriteFlash = $_SESSION['favorite_flash'] ?? '';
         unset($_SESSION['favorite_flash']);
+        // "Mua ngay" failures come back here (CartController::add) with a one-time message.
+        $purchaseFlash = $_SESSION['product_flash'] ?? '';
+        unset($_SESSION['product_flash']);
         $reviewState = $product ? ReviewController::context((int)$product['id'], $_GET['review_page'] ?? null) : null;
-        View::storefront('storefront/products/detail', compact('product', 'error', 'canAddToCart', 'csrfToken', 'favoriteState', 'favoriteFlash', 'reviewState', 'compatibleVehicles'));
-    }
-
-    // Group rows as brand → models ("Honda: Wave Alpha, Vision"). Returns null when the vehicle
-    // tables are unavailable so the product page still renders.
-    private function compatibleVehicles(StorefrontProduct $model, int $productId): ?array
-    {
-        try {
-            $rows = $model->compatibleVehicles($productId);
-        } catch (\Throwable $exception) {
-            error_log('MotoParts compatible vehicles: ' . get_class($exception) . ' code=' . (int) $exception->getCode());
-            return null;
-        }
-        $groups = [];
-        foreach ($rows as $row) {
-            $brand = (int) $row['brand_id'];
-            $groups[$brand] ??= ['brand' => $row['brand_name'], 'url' => $this->catalogUrl(['vehicle_brand' => (string) $brand]), 'models' => []];
-            $groups[$brand]['models'][] = [
-                'name' => $row['model_name'],
-                'url' => $this->catalogUrl(['vehicle_brand' => (string) $brand, 'vehicle_model' => (string) $row['model_id']]),
-            ];
-        }
-        return array_values($groups);
+        View::storefront('storefront/products/detail', compact('product', 'error', 'canAddToCart', 'csrfToken', 'favoriteState', 'favoriteFlash', 'reviewState', 'purchaseFlash'));
     }
 }

@@ -20,7 +20,7 @@ try {
     foreach (['README.md','.htaccess','index.php','scr/index.php','scr/backend/bootstrap.php',
         'scr/backend/Core/View.php','scr/backend/config/database.example.php',
         'scr/backend/.htaccess','scr/frontend/.htaccess','scr/assets/images/products/.htaccess',
-        'docs/database-schema.sql','docs/ARCHITECTURE.md','docs/INSTALLATION-XAMPP.md',
+        'database/database-schema.sql','docs/ARCHITECTURE.md','docs/INSTALLATION-XAMPP.md',
         'docs/SECURITY.md','docs/TESTING.md','docs/PROJECT-STRUCTURE.md','docs/FINAL-HANDOVER.md',
         'tools/build-handover.ps1','tests/final-handover.php'] as $path) verify(is_file($root.'/'.$path), 'Required '.$path);
     foreach (['scr/app','scr/includes','scr/admin/includes','scr/config'] as $path) verify(!file_exists($root.'/'.$path), 'Retired '.$path);
@@ -36,9 +36,9 @@ try {
         $body = file_get_contents($path);
         verify(strlen($body)<400 && str_contains($body,'backend/bootstrap.php') && !preg_match('/mysqli_|\$_POST|SELECT /',$body), 'Thin entry '.basename($path));
     }
-    $schema = preg_replace('/^--[^\r\n]*/m','',file_get_contents($root.'/docs/database-schema.sql'));
+    $schema = preg_replace('/^--[^\r\n]*/m','',file_get_contents($root.'/database/database-schema.sql'));
     // Five core tables plus migrations 18, 19, 21.2, 23 and 24, in foreign-key order.
-    $schemaTables = ['categories','users','products','orders','order_details','favorites','product_reviews','shipping_addresses','vehicle_brands','vehicle_models','product_vehicle_compatibility','chat_conversations','chat_messages'];
+    $schemaTables = ['danh_muc','nguoi_dung','san_pham','don_hang','chi_tiet_don_hang','yeu_thich','danh_gia_san_pham','dia_chi_giao_hang','hang_xe','dong_xe','xe_tuong_thich','cuoc_tro_chuyen','tin_nhan'];
     preg_match_all('/CREATE TABLE `(' . implode('|', $schemaTables) . ')` \([\s\S]*?\) ENGINE=InnoDB[^;]*;/', $schema, $tables);
     verify($tables[1] === $schemaTables && trim(str_replace($tables[0],'',$schema)) === '', 'Schema is thirteen DDL statements only');
     $example = file_get_contents($root.'/scr/backend/config/database.example.php');
@@ -59,7 +59,7 @@ try {
         foreach (files_under($root) as $file) {
             $path = str_replace('\\','/',substr($file->getPathname(),strlen($root)+1));
             verify(!preg_match('~(?:^|/)(?:\.git|dist|logs?|cache|sessions?|thesis|\.env[^/]*|sess_[^/]*|motoparts_(?:test|schema)[^/]*)(?:/|$)|\.(?:log|tmp|bak|zip|sqlite|db)$~i',$path)
-                && ($file->getExtension() !== 'sql' || $path === 'docs/database-schema.sql')
+                && ($file->getExtension() !== 'sql' || $path === 'database/database-schema.sql')
                 && (!str_starts_with($path,'scr/assets/images/products/') || basename($path)==='.htaccess'), 'Clean package '.$path);
         }
     } else {

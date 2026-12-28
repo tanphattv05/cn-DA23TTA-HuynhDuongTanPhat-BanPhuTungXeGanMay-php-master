@@ -33,6 +33,72 @@ final class CartService
         return $cart;
     }
 
+    // Phase 62: the checkout list is separate from the cart. $_SESSION['checkout_items'] (product_id => quantity)
+    // is what the checkout page shows and orders; $_SESSION['checkout_source'] says where it came from:
+    // 'buy_now' (one product from "Mua ngay", the cart is not touched) or 'cart' (the lines ticked in the cart).
+    public const SOURCES = ['buy_now', 'cart'];
+
+    private static function quantities($input): array
+    {
+        $items = [];
+        foreach (is_array($input) ? $input : [] as $key => $value) {
+            $id = self::integer($key);
+            $quantity = self::integer($value);
+            if ($id !== null && $quantity !== null) $items[$id] = $quantity;
+        }
+        return $items;
+    }
+
+    public function checkoutItems(): array
+    {
+        if (!in_array($this->session['checkout_source'] ?? null, self::SOURCES, true)) return [];
+        return self::quantities($this->session['checkout_items'] ?? null);
+    }
+
+    public function checkoutSource(): ?string
+    {
+        $source = $this->session['checkout_source'] ?? null;
+        return in_array($source, self::SOURCES, true) && $this->checkoutItems() ? $source : null;
+    }
+
+    // Each call replaces the whole list, so a "Mua ngay" never merges with an earlier one.
+    public function setCheckout(array $items, string $source): void
+    {
+        if (!in_array($source, self::SOURCES, true)) throw new \InvalidArgumentException('Nguồn thanh toán không hợp lệ.');
+        $this->session['checkout_items'] = self::quantities($items);
+        $this->session['checkout_source'] = $source;
+    }
+
+    public function clearCheckout(): void
+    {
+        unset($this->session['checkout_items'], $this->session['checkout_source']);
+    }
+
+    // Same rule as reconcile() for the cart: a missing / hidden product is dropped, a quantity over the current
+    // stock is lowered to the stock, zero stock drops the line. Returns true when the list changed.
+    public function reconcileCheckout(array $products): bool
+    {
+        $items = $this->checkoutItems();
+        $byId = array_column($products, null, 'id');
+        $next = [];
+        foreach ($items as $id => $quantity) {
+            if (!isset($byId[$id])) continue;
+            $quantity = min($quantity, max(0, (int) $byId[$id]['stock']));
+            if ($quantity > 0) $next[$id] = $quantity;
+        }
+        if ($next === $items) return false;
+        $this->session['checkout_items'] = $next;
+        return true;
+    }
+
+    // After an order from the cart: only the ordered products leave the cart; unticked lines stay.
+    public function removeMany(array $ids): void
+    {
+        $cart = $this->read();
+        foreach ($ids as $id) unset($cart[(int) $id]);
+        $this->session['cart'] = $cart;
+    }
+
     public function totalQuantity(): int
     {
         return array_sum($this->read());

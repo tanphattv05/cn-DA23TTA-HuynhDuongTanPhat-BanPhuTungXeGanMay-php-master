@@ -13,7 +13,7 @@
         <?php foreach ($reviewState['rows'] as $review): ?>
         <article class="card mb-3 review-item"><div class="card-body">
             <h3><?= htmlspecialchars($review['fullname'],ENT_QUOTES,'UTF-8') ?></h3>
-            <p><?= (int)$review['rating'] ?>/5 sao · <time><?= htmlspecialchars($review['created_at'],ENT_QUOTES,'UTF-8') ?></time></p>
+            <p><?= (int)$review['rating'] ?>/5 sao · <time datetime="<?= htmlspecialchars($review['created_at'],ENT_QUOTES,'UTF-8') ?>"><?= htmlspecialchars(\MotoParts\App\Core\DateFormat::dateTime($review['created_at']),ENT_QUOTES,'UTF-8') ?></time></p>
             <p class="mb-0"><?= nl2br(htmlspecialchars($review['comment'],ENT_QUOTES,'UTF-8')) ?></p>
         </div></article>
         <?php endforeach; ?>

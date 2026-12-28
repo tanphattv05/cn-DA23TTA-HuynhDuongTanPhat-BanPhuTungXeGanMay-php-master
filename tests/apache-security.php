@@ -38,7 +38,14 @@ try {
     apache_check($url . '/upload/image.png', 200);
     apache_check($url . '/upload/', 403);
     apache_check($url . '/empty/', 403);
-    foreach (['.git/HEAD', 'docs/database-schema.sql', 'tests/product-management.php', 'scr/backend/config/database.php', 'scr/frontend/includes/admin/header.php', 'scr/assets/', 'scr/admin/assets/'] as $path) apache_check($base . $path, 403);
+    // Phase 37: Apache's error pages are the Vietnamese ones; status codes unchanged.
+    foreach ([['scr/khong-co-trang-nay-' . bin2hex(random_bytes(4)) . '.php', 404, 'Không tìm thấy trang'], ['scr/backend/config/database.php', 403, 'Không có quyền truy cập']] as [$errorPath, $errorStatus, $errorTitle]) {
+        $ch = curl_init($base . $errorPath); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+        $errorBody = (string) curl_exec($ch); $errorCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+        if ($errorCode !== $errorStatus || !str_contains($errorBody, '<html lang="vi">') || !str_contains($errorBody, $errorTitle) || str_contains($errorBody, 'Not Found') || str_contains($errorBody, 'Forbidden')) throw new RuntimeException('Vietnamese error page expected for ' . $errorPath);
+        $checks++; echo 'PASS: Vietnamese ' . $errorStatus . ' page ' . $errorPath . PHP_EOL;
+    }
+    foreach (['.git/HEAD', 'database/database-schema.sql', 'tests/product-management.php', 'scr/backend/config/database.php', 'scr/frontend/includes/admin/header.php', 'scr/assets/', 'scr/admin/assets/'] as $path) apache_check($base . $path, 403);
     echo 'Completed ' . $checks . ' Apache security checks. No database touched.' . PHP_EOL;
 } finally {
     // Delete only explicitly known files/directories created by this process.

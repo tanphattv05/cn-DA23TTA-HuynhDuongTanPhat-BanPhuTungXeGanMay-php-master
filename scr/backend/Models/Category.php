@@ -25,14 +25,15 @@ final class Category
 
     public function options(): array
     {
-        $statement = $this->connection->prepare('SELECT id, name FROM categories ORDER BY name');
+        // Phase 59: is_hidden lets the Admin product form mark a hidden category "(đang ẩn)".
+        $statement = $this->connection->prepare('SELECT id, name, is_hidden FROM danh_muc ORDER BY name');
         $statement->execute();
         return $statement->get_result()->fetch_all(MYSQLI_ASSOC);
     }
 
     public function findShared(int $id): ?array
     {
-        return $this->query('SELECT id FROM categories WHERE id = ? LOCK IN SHARE MODE', 'i', [$id])->get_result()->fetch_assoc();
+        return $this->query('SELECT id FROM danh_muc WHERE id = ? LOCK IN SHARE MODE', 'i', [$id])->get_result()->fetch_assoc();
     }
 
     private function searchPattern(string $keyword): string
@@ -43,7 +44,7 @@ final class Category
     public function count(string $keyword): int
     {
         return (int) $this->query(
-            "SELECT COUNT(*) AS total FROM categories WHERE name LIKE ? ESCAPE '!'",
+            "SELECT COUNT(*) AS total FROM danh_muc WHERE name LIKE ? ESCAPE '!'",
             's', [$this->searchPattern($keyword)]
         )->get_result()->fetch_assoc()['total'];
     }
@@ -51,9 +52,9 @@ final class Category
     public function paginate(string $keyword, int $limit, int $offset): array
     {
         return $this->query(
-            "SELECT c.id, c.name, c.description,
-             (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id) AS product_count
-             FROM categories c WHERE c.name LIKE ? ESCAPE '!'
+            "SELECT c.id, c.name, c.description, c.is_hidden,
+             (SELECT COUNT(*) FROM san_pham p WHERE p.category_id = c.id) AS product_count
+             FROM danh_muc c WHERE c.name LIKE ? ESCAPE '!'
              ORDER BY c.id DESC LIMIT ? OFFSET ?",
             'sii', [$this->searchPattern($keyword), $limit, $offset]
         )->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -62,7 +63,7 @@ final class Category
     public function find(int $id, bool $lock = false): ?array
     {
         return $this->query(
-            'SELECT id, name, description FROM categories WHERE id = ?' . ($lock ? ' FOR UPDATE' : ''),
+            'SELECT id, name, description FROM danh_muc WHERE id = ?' . ($lock ? ' FOR UPDATE' : ''),
             'i', [$id]
         )->get_result()->fetch_assoc();
     }
@@ -71,18 +72,33 @@ final class Category
     {
         // Equality inherits the column collation; no new UNIQUE constraint.
         return $this->query(
-            'SELECT id FROM categories WHERE name = ? AND id <> ? LIMIT 1',
+            'SELECT id FROM danh_muc WHERE name = ? AND id <> ? LIMIT 1',
             'si', [$name, $exceptId ?? 0]
         )->get_result()->fetch_assoc() !== null;
     }
 
     public function create(string $name, string $description): void
     {
-        $this->query('INSERT INTO categories (name, description) VALUES (?, ?)', 'ss', [$name, $description]);
+        $this->query('INSERT INTO danh_muc (name, description) VALUES (?, ?)', 'ss', [$name, $description]);
     }
 
     public function update(int $id, string $name, string $description): void
     {
-        $this->query('UPDATE categories SET name = ?, description = ? WHERE id = ?', 'ssi', [$name, $description, $id]);
+        $this->query('UPDATE danh_muc SET name = ?, description = ? WHERE id = ?', 'ssi', [$name, $description, $id]);
+    }
+
+    // Phase 59: Admin hides / shows instead of deleting. Returns the name; null when the row is missing.
+    public function setHidden(int $id, bool $hidden): ?string
+    {
+        $this->connection->begin_transaction();
+        try {
+            $row = $this->query('SELECT name FROM danh_muc WHERE id = ? FOR UPDATE', 'i', [$id])->get_result()->fetch_assoc();
+            if ($row) $this->query('UPDATE danh_muc SET is_hidden = ? WHERE id = ?', 'ii', [$hidden ? 1 : 0, $id]);
+            $this->connection->commit();
+            return $row ? (string) $row['name'] : null;
+        } catch (\Throwable $e) {
+            $this->connection->rollback();
+            throw $e;
+        }
     }
 }

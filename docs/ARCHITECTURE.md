@@ -55,8 +55,8 @@ session cho hiển thị, quyền thật được kiểm tra ở middleware trư
   đã đọc hai phía; chat_messages: sender_role customer/admin, sender_id SET NULL khi xóa user,
   body ≤ 1000 ký tự. Ghi tin trong transaction có khóa và rate limit trong DB (giai đoạn 24).
 
-Chi tiết schema: [database-schema.sql](database-schema.sql) (13 bảng sau giai đoạn 26, gồm hai bảng chat từ giai đoạn
-24B), chỉ dùng để cài DB trống; DB đang dùng cập nhật bằng các file trong docs/migrations.
+Chi tiết schema: [database-schema.sql](../database/database-schema.sql) (13 bảng sau giai đoạn 26, gồm hai bảng chat từ giai đoạn
+24B), chỉ dùng để cài DB trống; chuyển DB đang dùng sang máy khác bằng file export của nó (các file migration cũ đã bỏ sau giai đoạn 59).
 
 ## Session và giao dịch
 

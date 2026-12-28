@@ -63,15 +63,17 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
                                 autocomplete="tel"
                                 name="phone"
                                 class="form-control"
-                                maxlength="20"
-                                pattern="[0-9]{9,11}"
+                                inputmode="numeric"
+                                maxlength="10"
+                                pattern="<?= htmlspecialchars(\MotoParts\App\Core\Phone::PATTERN, ENT_QUOTES, 'UTF-8') ?>"
+                                data-phone
+                                data-error-pattern="<?= htmlspecialchars(\MotoParts\App\Core\Phone::MESSAGE, ENT_QUOTES, 'UTF-8') ?>"
+                                aria-describedby="phone-help"
                                 placeholder="Ví dụ: 0912345678"
                                 value="<?= htmlspecialchars($old['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                                 required>
 
-                            <div class="form-text">
-                                Nhập từ 9 đến 11 chữ số.
-                            </div>
+                            <div id="phone-help" class="form-text"><?= htmlspecialchars(\MotoParts\App\Core\Phone::HINT, ENT_QUOTES, 'UTF-8') ?></div>
                         </div>
 
                         <div class="mb-3">
@@ -107,8 +109,9 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
                             Xác nhận đặt hàng
                         </button>
 
-                        <a href="cart.php" class="btn btn-outline-dark">
-                            Quay lại giỏ hàng
+                        <?php // Phase 62: back to the cart (cart checkout) or to the product page ("Mua ngay"); built by the controller. ?>
+                        <a href="<?= htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline-dark">
+                            <?= htmlspecialchars($backLabel, ENT_QUOTES, 'UTF-8') ?>
                         </a>
                         </div>
                     </form>
@@ -124,8 +127,9 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
                     <?php foreach ($products as $product): ?>
                         <div class="d-flex justify-content-between border-bottom py-3 checkout-line">
                             <div>
+                                <?php $lineName = htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8'); // phase 42.2: the name opens the product page ?>
                                 <strong>
-                                    <?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>
+                                    <a class="order-line-name" href="product-detail.php?id=<?= (int) $product['id'] ?>" aria-label="Xem sản phẩm <?= $lineName ?>"><?= $lineName ?></a>
                                 </strong>
 
                                 <div class="text-muted">
@@ -134,7 +138,7 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
                             </div>
 
                             <span>
-                                <?= number_format((float) $product['subtotal'], 0, ',', '.') ?> ₫
+                                <?= \MotoParts\App\Core\Money::format($product['subtotal']) ?>
                             </span>
                         </div>
                     <?php endforeach; ?>
@@ -143,19 +147,19 @@ if (!defined('MOTOPARTS_MVC_ENTRY')) { http_response_code(403); exit; }
                         <strong class="fs-5">Tổng cộng</strong>
 
                         <strong class="text-danger fs-5">
-                            <?= number_format($total, 0, ',', '.') ?> ₫
+                            <?= \MotoParts\App\Core\Money::format($total) ?>
                         </strong>
                     </div>
 
-                    <p class="checkout-cod mt-3 mb-0"><i class="bi bi-cash-coin" aria-hidden="true"></i> <strong>COD</strong><br>
-                        Phương thức thanh toán: Thanh toán khi nhận hàng.
+                    <p class="checkout-cod mt-3 mb-0"><i class="bi bi-cash-coin" aria-hidden="true"></i> <strong>Thanh toán khi nhận hàng</strong><br>
+                        Bạn trả tiền mặt cho nhân viên giao hàng khi nhận hàng.
                     </p>
                 </div>
             </div>
         </div>
     </div>
 <?php else: ?>
-    <a href="cart.php" class="btn btn-outline-dark">Quay lại giỏ hàng</a>
+    <a href="<?= htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline-dark"><?= htmlspecialchars($backLabel, ENT_QUOTES, 'UTF-8') ?></a>
 <?php endif; ?></div>
 <?php if ($savedAddresses): ?>
 <script src="../assets/js/checkout-address.js?v=<?= hash_file('sha256', dirname(__DIR__, 4) . '/assets/js/checkout-address.js') ?>" defer></script>

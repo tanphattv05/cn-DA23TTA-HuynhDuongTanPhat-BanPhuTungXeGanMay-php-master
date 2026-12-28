@@ -1,0 +1,7 @@
+/* File box in Vietnamese (phase 37): the native file input stays in the page (keyboard, form submit) but is
+   invisible; the label is the "Chọn tệp" button and the name line replaces "No file chosen". */
+.file-picker { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.file-picker-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; }
+.file-picker-input:focus-visible + .file-picker-button { outline: 2px solid currentColor; outline-offset: 2px; }
+.file-picker-button { min-height: 38px; margin: 0; }
+.file-picker-name { overflow-wrap: anywhere; }

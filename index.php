@@ -1,7 +1,5 @@
 <?php
-
-header(
-    'Location: /cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/'
-);
+// Phase 58: relative redirect, so the project folder can have any name.
+header('Location: scr/');
 
 exit;

@@ -71,16 +71,34 @@ final class CheckoutController
             // Bound flash-session size while retaining ordinary invalid values.
             $data[$key] = mb_substr($value, 0, $limit + 1, 'UTF-8');
         }
-        if (!preg_match('/\A[0-9]{9,11}\z/', $data['phone'])) $errors[] = 'Số điện thoại phải có từ 9 đến 11 chữ số.';
+        // Phase 39: shared phone rule; the order stores the normalized number.
+        $phone = \MotoParts\App\Core\Phone::normalize($data['phone']);
+        if ($phone === null) $errors[] = \MotoParts\App\Core\Phone::MESSAGE;
+        else $data['phone'] = $phone;
         return [$data, array_unique($errors)];
+    }
+
+    // Phase 62: no valid checkout list -> back to the cart with this message.
+    private function noItems(): void
+    {
+        $_SESSION['cart_flash'] = ['type' => 'warning', 'message' => 'Vui lòng chọn sản phẩm để thanh toán.'];
+        $this->redirect('cart.php');
+    }
+
+    // "Quay lại": the cart for a cart checkout, the product page (integer ID only) for "Mua ngay".
+    private static function back(?string $source, array $items): array
+    {
+        $id = array_key_first($items);
+        if ($source === 'buy_now' && is_int($id)) return ['product-detail.php?id=' . $id, 'Quay lại sản phẩm'];
+        return ['cart.php', 'Quay lại giỏ hàng'];
     }
 
     public function index(): void
     {
-        if (empty($_SESSION['cart'])) {
-            $_SESSION['cart_flash'] = ['type' => 'warning', 'message' => 'Giỏ hàng đang trống. Vui lòng chọn sản phẩm.'];
-            $this->redirect('cart.php');
-        }
+        $cart = new CartService($_SESSION);
+        $source = $cart->checkoutSource();
+        if ($source === null) $this->noItems();
+        [$backUrl, $backLabel] = self::back($source, $cart->checkoutItems());
         $products = [];
         $savedAddresses = [];
         $total = '0.00';
@@ -108,16 +126,21 @@ final class CheckoutController
                 $old['fullname'] = $old['fullname'] ?? $user['fullname'];
                 $old['phone'] = $old['phone'] ?? ($user['phone'] ?? '');
             }
-            $cart = new CartService($_SESSION);
-            $rows = $model->products(array_keys($cart->read()));
-            [, , $changed] = $cart->reconcile($rows);
-            if ($changed || !$cart->read()) {
-                $_SESSION['cart_flash'] = ['type' => 'warning', 'message' => 'Giỏ hàng đã thay đổi theo tồn kho. Vui lòng kiểm tra trước khi thanh toán.'];
+            $rows = $model->products(array_keys($cart->checkoutItems()));
+            // Stock changed since the list was made: adjust it like the cart, then send the customer back.
+            if ($cart->reconcileCheckout($rows) || !$cart->checkoutItems()) {
+                $message = 'Sản phẩm thanh toán đã thay đổi theo tồn kho. Vui lòng kiểm tra trước khi thanh toán.';
                 $_SESSION['checkout_old'] = $old;
                 if ($error !== '') $_SESSION['checkout_error'] = $error;
+                if (!$cart->checkoutItems()) $cart->clearCheckout();
+                if ($source === 'buy_now' && $backUrl !== 'cart.php') {
+                    $_SESSION['product_flash'] = $message;
+                    $this->redirect($backUrl);
+                }
+                $_SESSION['cart_flash'] = ['type' => 'warning', 'message' => $message];
                 $this->redirect('cart.php');
             }
-            [$products, $total] = (new CheckoutService($model))->summarize(CheckoutService::normalize($cart->read()), $rows);
+            [$products, $total] = (new CheckoutService($model))->summarize(CheckoutService::normalize($cart->checkoutItems()), $rows);
         } catch (\DomainException $exception) {
             http_response_code(409);
             $error = $exception->getMessage();
@@ -128,7 +151,7 @@ final class CheckoutController
             $unavailable = true;
             $_SESSION['checkout_old'] = $old;
         }
-        View::storefront('storefront/checkout/index', compact('products', 'total', 'error', 'old', 'csrfToken', 'submitToken', 'unavailable', 'savedAddresses'));
+        View::storefront('storefront/checkout/index', compact('products', 'total', 'error', 'old', 'csrfToken', 'submitToken', 'unavailable', 'savedAddresses', 'backUrl', 'backLabel'));
     }
 
     public function place(): void
@@ -144,6 +167,10 @@ final class CheckoutController
             $_SESSION['checkout_error'] = 'Phiếu đặt hàng đã được xử lý hoặc hết hiệu lực. Vui lòng kiểm tra lại.';
             $this->redirect('checkout.php');
         }
+        $cart = new CartService($_SESSION);
+        $source = $cart->checkoutSource();
+        $items = $cart->checkoutItems();
+        if ($source === null) $this->noItems();
         try {
             $userId = $this->userId();
             $input = $_POST;
@@ -161,7 +188,7 @@ final class CheckoutController
             [$data, $errors] = $this->recipient($input);
             $_SESSION['checkout_old'] = $data + ['address_id'=>$selected];
             if ($errors) throw new \DomainException(implode(' ', $errors));
-            $orderId = (new CheckoutService($this->model()))->place($_SESSION['cart'] ?? [], $data, $userId);
+            $orderId = (new CheckoutService($this->model()))->place($items, $data, $userId);
         } catch (\DomainException $exception) {
             $_SESSION['checkout_error'] = $exception->getMessage();
             $this->redirect('checkout.php');
@@ -170,7 +197,10 @@ final class CheckoutController
             $this->redirect('checkout.php');
         }
         // Only after a successful commit; no session unlock before consuming the token.
-        unset($_SESSION['cart'], $_SESSION['checkout_old'], $_SESSION['checkout_error'], $_SESSION['checkout_submit_token']);
+        // Phase 62: a cart checkout removes only the ordered products from the cart; "Mua ngay" leaves it as it is.
+        if ($source === 'cart') $cart->removeMany(array_keys($items));
+        $cart->clearCheckout();
+        unset($_SESSION['checkout_old'], $_SESSION['checkout_error'], $_SESSION['checkout_submit_token']);
         $_SESSION['completed_order_id'] = $orderId;
         $_SESSION['completed_order_user_id'] = $userId;
         $this->redirect('order-success.php');

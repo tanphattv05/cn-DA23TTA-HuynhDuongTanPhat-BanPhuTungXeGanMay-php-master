@@ -4,10 +4,10 @@ if (PHP_SAPI !== 'cli' || !isset($db, $app, $token)) {
     exit("Run: php tests/product-management.php --isolated\n");
 }
 $categoryChecksStart = $checks;
-$productsBefore = $db->query('SELECT * FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC);
-$historyBefore = $db->query('SELECT * FROM order_details')->fetch_all(MYSQLI_ASSOC);
+$productsBefore = $db->query('SELECT * FROM san_pham ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+$historyBefore = $db->query('SELECT * FROM chi_tiet_don_hang')->fetch_all(MYSQLI_ASSOC);
 $categorySnapshot = static function () use ($db) {
-    return $db->query('SELECT * FROM categories ORDER BY id')->fetch_all(MYSQLI_ASSOC);
+    return $db->query('SELECT * FROM danh_muc ORDER BY id')->fetch_all(MYSQLI_ASSOC);
 };
 request('test-session.php?id=2');
 foreach (['categories.php', 'category-form.php', 'save-category.php', 'includes/category-input.php'] as $path) {
@@ -25,7 +25,7 @@ check(preg_match('/<td>Test category<\/td>\s*<td><\/td>\s*<td>24<\/td>/', $html)
 $data = ['csrf_token'=>$token, 'id'=>'', 'name'=>'  New category  ', 'description'=>'  New description  '];
 [$status, , $headers] = request('admin/save-category.php', $data);
 check($status === 303 && str_contains($headers, '/scr/admin/categories.php'), 'Create category redirects to list');
-$createdCategory = $db->query("SELECT * FROM categories WHERE name='New category'")->fetch_assoc();
+$createdCategory = $db->query("SELECT * FROM danh_muc WHERE name='New category'")->fetch_assoc();
 check($createdCategory && $createdCategory['description'] === 'New description', 'Create trims name and description');
 $newId = (string) $createdCategory['id'];
 check(str_contains(request('admin/categories.php')[1], 'Đã thêm danh mục.'), 'Create success flash');
@@ -34,10 +34,10 @@ foreach (['product-form.php', 'product-form.php?id=1'] as $path) {
 }
 $edit = array_replace($data, ['id'=>$newId, 'name'=>'New category', 'description'=>'Updated']);
 request('admin/save-category.php', $edit);
-check($db->query('SELECT description FROM categories WHERE id=' . (int) $newId)->fetch_row()[0] === 'Updated', 'Edit with unchanged name succeeds');
+check($db->query('SELECT description FROM danh_muc WHERE id=' . (int) $newId)->fetch_row()[0] === 'Updated', 'Edit with unchanged name succeeds');
 request('admin/save-category.php', array_replace($edit, ['id'=>'1', 'name'=>'Renamed existing']));
-check($db->query('SELECT name FROM categories WHERE id=1')->fetch_row()[0] === 'Renamed existing', 'Rename retains existing category ID');
-check($productsBefore === $db->query('SELECT * FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Rename preserves products and relationships');
+check($db->query('SELECT name FROM danh_muc WHERE id=1')->fetch_row()[0] === 'Renamed existing', 'Rename retains existing category ID');
+check($productsBefore === $db->query('SELECT * FROM san_pham ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Rename preserves products and relationships');
 foreach ([
     ['name'=>'   '], ['name'=>str_repeat('á',101)], ['description'=>str_repeat('ộ',2001)],
     ['name'=>'Other'], ['name'=>'other'], ['name'=>'OTHER '], ['csrf_token'=>'wrong'],
@@ -53,7 +53,7 @@ request('admin/save-category.php', array_replace($data, ['name'=>'other']));
 check($before === $categorySnapshot(), 'Create duplicate respects database collation');
 $longDescription = str_repeat('ộ',2000);
 request('admin/save-category.php', array_replace($edit, ['name'=>str_repeat('á',100), 'description'=>$longDescription]));
-$row = $db->query('SELECT name,description FROM categories WHERE id=' . (int) $newId)->fetch_assoc();
+$row = $db->query('SELECT name,description FROM danh_muc WHERE id=' . (int) $newId)->fetch_assoc();
 check(mb_strlen($row['name'],'UTF-8') === 100 && $row['description'] === $longDescription, 'Unicode 100/2000 character boundaries accepted');
 request('admin/save-category.php', array_replace($edit, ['name'=>'Keep this value', 'description'=>str_repeat('x',2001)]));
 $html = request('admin/category-form.php?id=' . $newId)[1];
@@ -83,12 +83,12 @@ unset($withoutId['id']);
 request('admin/save-category.php', $withoutId);
 check($before === $categorySnapshot(), 'Missing POST ID cannot accidentally create category');
 $before = $categorySnapshot();
-$db->query("CREATE TRIGGER category_test_fail BEFORE INSERT ON categories FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='private database detail'");
+$db->query("CREATE TRIGGER category_test_fail BEFORE INSERT ON danh_muc FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='private database detail'");
 request('admin/save-category.php', array_replace($data, ['name'=>'DB failure fixture']));
 $html = request('admin/category-form.php')[1];
 check($before === $categorySnapshot() && str_contains($html,'Không thể lưu danh mục') && !str_contains($html,'private database detail'), 'Database failure remains private');
 $db->query('DROP TRIGGER category_test_fail');
-$insertCategory = $db->prepare('INSERT INTO categories (name) VALUES (?)');
+$insertCategory = $db->prepare('INSERT INTO danh_muc (name) VALUES (?)');
 for ($i=0; $i<23; $i++) {
     $fixtureName = sprintf('Category pagination %02d', $i);
     $insertCategory->bind_param('s',$fixtureName);
@@ -107,6 +107,6 @@ foreach (['categories.php','category-form.php','category-form.php?id=1','product
     $html = request(str_starts_with($path, 'includes/') ? 'backend/Support/Admin/' . basename($path) : 'admin/' . $path)[1];
     check(substr_count($html,'class="nav-link active"') === 1, 'One active sidebar item: ' . $path);
 }
-check($productsBefore === $db->query('SELECT * FROM products ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Category suite leaves all product fields unchanged');
-check($historyBefore === $db->query('SELECT * FROM order_details')->fetch_all(MYSQLI_ASSOC), 'Category suite leaves historical prices unchanged');
+check($productsBefore === $db->query('SELECT * FROM san_pham ORDER BY id')->fetch_all(MYSQLI_ASSOC), 'Category suite leaves all product fields unchanged');
+check($historyBefore === $db->query('SELECT * FROM chi_tiet_don_hang')->fetch_all(MYSQLI_ASSOC), 'Category suite leaves historical prices unchanged');
 echo 'Category checks completed: ' . ($checks - $categoryChecksStart) . PHP_EOL;

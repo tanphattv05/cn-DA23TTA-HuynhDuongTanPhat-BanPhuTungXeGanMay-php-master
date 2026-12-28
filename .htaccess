@@ -1,3 +1,24 @@
 # Repository metadata and documentation are not public website endpoints.
 Options -Indexes
-RedirectMatch 403 "(?i)(?:^|/)(?:\.git|\.codex|\.agents|\.aws|docs|tests|thesis|tools|dist)(?:/|$)"
+RedirectMatch 403 "(?i)(?:^|/)(?:\.git|\.codex|\.agents|\.aws|database|docs|tests|thesis|tools|dist|progress-report)(?:/|$)"
+
+# Phase 56: Markdown files (README.md and other notes) are project notes, not website pages.
+<FilesMatch "(?i)\.md$">
+    Require all denied
+</FilesMatch>
+
+# Phase 56: no framing by other sites (clickjacking), no MIME sniffing, no PHP version in responses.
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+</IfModule>
+
+# Vietnamese error pages (phase 37) instead of Apache's English defaults; status codes are unchanged.
+# Phase 58: Apache cannot read the PHP setting (scr/backend/config/app.php), so the folder name is written here.
+# If the project folder is renamed, change the folder name in the 3 lines below and in scr/errors/403.html,
+# 404.html, 500.html (see docs/HUONG-DAN-CAI-DAT.md, "Đổi tên thư mục"). The website itself works without this.
+ErrorDocument 403 /cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/errors/403.html
+ErrorDocument 404 /cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/errors/404.html
+ErrorDocument 500 /cn-DA23TTA-HuynhDuongTanPhat-BanPhuTungXeGanMay-php-master/scr/errors/500.html

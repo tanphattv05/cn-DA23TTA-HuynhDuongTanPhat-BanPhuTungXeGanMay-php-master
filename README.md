@@ -78,7 +78,7 @@ kiểm tra quyền phía máy chủ, giao dịch và khóa `FOR UPDATE` khi đ�
 │   ├── frontend/           Views và layout
 │   ├── assets/             CSS, JS, Bootstrap, ảnh sản phẩm
 │   └── errors/             Trang lỗi 403/404/500
-├── database/               database-schema.sql (cấu trúc 13 bảng)
+├── database/               database-schema.sql (cấu trúc 13 bảng), phutung_xemay_demo.sql (dữ liệu mẫu)
 ├── docs/                   Tài liệu kỹ thuật, hướng dẫn cài đặt, lịch sử các giai đoạn
 ├── tests/                  Bộ kiểm thử tự động
 ├── tools/                  Script đóng gói bàn giao
@@ -97,9 +97,10 @@ Yêu cầu: **XAMPP (PHP 8.2, MariaDB 10.4)** trên Windows.
 1. Chép thư mục dự án vào `C:\xampp\htdocs\`.
 2. Mở XAMPP Control Panel, bấm **Start** cho Apache và MySQL.
 3. Vào `http://localhost/phpmyadmin`, tạo database **`phutung_xemay`** (bảng mã `utf8mb4_general_ci`).
-4. Import file SQL:
-   - có dữ liệu mẫu: import file export `phutung_xemay.sql` đi kèm khi bàn giao;
-   - cài mới, database trống: import `database/database-schema.sql`.
+4. Import file SQL vào database vừa tạo (chọn một):
+   - **có dữ liệu mẫu (khuyên dùng):** `database/phutung_xemay_demo.sql` — 121 sản phẩm, 10 danh mục, 3 hãng, 20 dòng xe,
+     đơn hàng, đánh giá và tin nhắn mẫu giống các hình trong báo cáo; thông tin khách hàng là dữ liệu giả;
+   - **database trống:** `database/database-schema.sql` (chỉ cấu trúc 13 bảng).
 5. Kiểm tra `scr/backend/config/database.php` (chép từ `database.example.php` nếu chưa có):
    `localhost`, `root`, mật khẩu để trống (mặc định XAMPP), database `phutung_xemay`.
 6. Truy cập:
@@ -114,6 +115,8 @@ Hướng dẫn chi tiết, đổi tên thư mục và xử lý lỗi thường g
 |---|---|---|
 | Quản trị viên | admin@gmail.com | 123456 |
 | Khách hàng | user@gmail.com | 123456 |
+
+Các tài khoản khách hàng mẫu khác (phat@example.com, khoi@example.com, …) cũng dùng mật khẩu 123456.
 
 Khi cài mới bằng `database-schema.sql` sẽ không có tài khoản nào: đăng ký một tài khoản rồi đổi cột `role` thành
 `admin` trong bảng `nguoi_dung` (xem hướng dẫn cài đặt, mục 6).

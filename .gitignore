@@ -6,3 +6,6 @@
 # Chỉ đưa file cấu trúc lên Git; file export có dữ liệu (tài khoản, số điện thoại) để ngoài Git.
 /database/*.sql
 !/database/database-schema.sql
+# Dữ liệu mẫu đã làm sạch (email/SĐT giả, mật khẩu 123456) để chạy thử.
+!/database/phutung_xemay_demo.sql
+/_to_delete/
